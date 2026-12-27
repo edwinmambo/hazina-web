@@ -1,0 +1,11 @@
+---
+description: Angular 22 starter conventions (single source of truth in AGENTS.md)
+globs:
+  - "**/*.ts"
+  - "**/*.html"
+  - "**/*.scss"
+alwaysApply: true
+---
+
+Follow all rules, architecture conventions, versions, and commands defined in `AGENTS.md`.
+Use the Angular CLI MCP server (`.cursor/mcp.json`) for live `angular.dev` docs, `get_best_practices`, and code examples.
