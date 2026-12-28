@@ -1,0 +1,287 @@
+import { DatePipe } from '@angular/common';
+import { Component, effect, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth/auth-service';
+import { HazinaApiService } from '../../core/services/hazina-api-service';
+import { ToastService } from '../../core/services/toast-service';
+import { MoneyDisplay } from '../../shared/components/money-display';
+import type { GroupRole, InviteRecord, MemberRecord } from '../../shared/models/api.models';
+
+@Component({
+  selector: 'app-members-page',
+  imports: [FormsModule, DatePipe, RouterLink, MoneyDisplay],
+  template: `
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+      <div>
+        <h1 class="h3 fw-bold mb-1">Members &amp; Role Governance</h1>
+        <p class="text-muted small mb-0">
+          Manage Chama officials, invite members, and audit individual equity &amp; loan balances.
+        </p>
+      </div>
+
+      @if (auth.canInviteMembers()) {
+        <button type="button" class="btn btn-primary btn-sm" (click)="showInviteModal.set(true)">
+          <i class="bi bi-person-plus-fill me-1" aria-hidden="true"></i>Invite Member
+        </button>
+      }
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small">
+              <tr>
+                <th class="ps-3">Member</th>
+                <th>Role</th>
+                <th class="text-end">Savings (3000)</th>
+                <th class="text-end">Welfare (3100)</th>
+                <th class="text-end">Active Loan (1100)</th>
+                <th class="text-end pe-3">Statement</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of members(); track m.id) {
+                <tr>
+                  <td class="ps-3">
+                    <div class="fw-semibold">{{ m.user.fullName }}</div>
+                    <div class="text-muted small">{{ m.user.phone }} · {{ m.user.email }}</div>
+                  </td>
+                  <td>
+                    @if (auth.isChair()) {
+                      <label [for]="'roleSelect-' + m.id" class="visually-hidden">
+                        Role for {{ m.user.fullName }}
+                      </label>
+                      <select
+                        [id]="'roleSelect-' + m.id"
+                        class="form-select form-select-sm"
+                        style="width: 145px"
+                        [ngModel]="m.role"
+                        (ngModelChange)="changeRole(m, $event)">
+                        <option value="CHAIR">CHAIR</option>
+                        <option value="TREASURER">TREASURER</option>
+                        <option value="SECRETARY">SECRETARY</option>
+                        <option value="MEMBER">MEMBER</option>
+                      </select>
+                    } @else {
+                      <span class="badge text-bg-secondary">{{ m.role }}</span>
+                    }
+                  </td>
+                  <td class="text-end fw-semibold">
+                    <app-money-display [amount]="m.balances.savings" />
+                  </td>
+                  <td class="text-end">
+                    <app-money-display [amount]="m.balances.welfare" />
+                  </td>
+                  <td class="text-end text-warning-emphasis fw-semibold">
+                    <app-money-display [amount]="m.balances.loanPrincipal" />
+                  </td>
+                  <td class="text-end pe-3">
+                    <a
+                      [routerLink]="['/reports']"
+                      [queryParams]="{ member: m.id }"
+                      class="btn btn-sm btn-outline-secondary">
+                      Statement
+                    </a>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    @if (auth.canInviteMembers() && invites().length > 0) {
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3">
+          <h2 class="h6 fw-bold mb-0">Issued Phone Invitations</h2>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 small">
+              <thead class="table-light">
+                <tr>
+                  <th class="ps-3">Phone</th>
+                  <th>Name</th>
+                  <th>Assigned Role</th>
+                  <th>Invite Code</th>
+                  <th class="pe-3">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (inv of invites(); track inv.id) {
+                  <tr>
+                    <td class="ps-3">{{ inv.phone }}</td>
+                    <td>{{ inv.invitedName ?? '—' }}</td>
+                    <td>
+                      <span class="badge text-bg-light border">{{ inv.role }}</span>
+                    </td>
+                    <td>
+                      <code>{{ inv.code }}</code>
+                    </td>
+                    <td class="pe-3">
+                      @if (inv.acceptedAt) {
+                        <span class="text-success"
+                          >Accepted ({{ inv.acceptedAt | date: 'shortDate' }})</span
+                        >
+                      } @else {
+                        <span class="text-warning-emphasis">Pending</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (showInviteModal()) {
+      <div
+        class="modal-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="inviteMemberTitle">
+        <div class="card shadow-lg border-0" style="max-width: 440px; width: 100%">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+            <h2 id="inviteMemberTitle" class="h6 fw-bold mb-0">Invite Chama Member</h2>
+            <button
+              type="button"
+              class="btn-close"
+              aria-label="Close modal"
+              (click)="showInviteModal.set(false)"></button>
+          </div>
+          <div class="card-body p-4">
+            <form (ngSubmit)="submitInvite()">
+              <div class="mb-3">
+                <label for="inviteNameInput" class="form-label fw-semibold">Member Name</label>
+                <input
+                  id="inviteNameInput"
+                  type="text"
+                  class="form-control"
+                  name="invitedName"
+                  [(ngModel)]="inviteName"
+                  placeholder="e.g. Zawadi Mutiso" />
+              </div>
+              <div class="mb-3">
+                <label for="invitePhoneInput" class="form-label fw-semibold">Kenyan Phone</label>
+                <input
+                  id="invitePhoneInput"
+                  type="tel"
+                  class="form-control"
+                  name="phone"
+                  [(ngModel)]="invitePhone"
+                  placeholder="0712345678"
+                  required />
+              </div>
+              <div class="mb-3">
+                <label for="inviteRoleSelect" class="form-label fw-semibold">Role</label>
+                <select
+                  id="inviteRoleSelect"
+                  class="form-select"
+                  name="role"
+                  [(ngModel)]="inviteRole">
+                  <option value="MEMBER">MEMBER</option>
+                  @if (auth.isChair()) {
+                    <option value="SECRETARY">SECRETARY</option>
+                    <option value="TREASURER">TREASURER</option>
+                    <option value="CHAIR">CHAIR</option>
+                  }
+                </select>
+              </div>
+              <button type="submit" class="btn btn-primary w-100" [disabled]="saving()">
+                Generate Invite Code
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    }
+  `,
+  styles: `
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: rgb(15 23 42 / 55%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1055;
+      padding: 1rem;
+    }
+  `,
+})
+export class MembersPage {
+  protected readonly auth = inject(AuthService);
+  private readonly api = inject(HazinaApiService);
+  private readonly toasts = inject(ToastService);
+
+  protected readonly members = signal<MemberRecord[]>([]);
+  protected readonly invites = signal<InviteRecord[]>([]);
+  protected readonly showInviteModal = signal(false);
+  protected readonly saving = signal(false);
+
+  protected inviteName = '';
+  protected invitePhone = '';
+  protected inviteRole: GroupRole = 'MEMBER';
+
+  constructor() {
+    effect(() => {
+      const groupId = this.auth.activeGroupId();
+      if (groupId) {
+        void this.loadAll(groupId);
+      }
+    });
+  }
+
+  protected async changeRole(member: MemberRecord, role: GroupRole): Promise<void> {
+    const groupId = this.auth.activeGroupId();
+    if (!groupId || role === member.role) return;
+    try {
+      await this.api.updateMemberRole(groupId, member.id, role);
+      this.toasts.show(`Updated ${member.user.fullName} to ${role}`);
+      await this.loadAll(groupId);
+    } catch {
+      this.toasts.show('Could not update role (at least one Chair must remain)', 'danger');
+      await this.loadAll(groupId);
+    }
+  }
+
+  protected async submitInvite(): Promise<void> {
+    const groupId = this.auth.activeGroupId();
+    if (!groupId || !this.invitePhone.trim()) return;
+    this.saving.set(true);
+    try {
+      const created = await this.api.createInvite(groupId, {
+        phone: this.invitePhone.trim(),
+        ...(this.inviteName.trim() ? { invitedName: this.inviteName.trim() } : {}),
+        role: this.inviteRole,
+      });
+      this.showInviteModal.set(false);
+      this.inviteName = '';
+      this.invitePhone = '';
+      this.toasts.show(`Invite code generated: ${created.code}`);
+      await this.loadAll(groupId);
+    } catch {
+      this.toasts.show('Failed to create invitation — check phone number', 'danger');
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  private async loadAll(groupId: string): Promise<void> {
+    const members = await this.api.listMembers(groupId);
+    this.members.set(members);
+    if (this.auth.canInviteMembers()) {
+      try {
+        const invites = await this.api.listInvites(groupId);
+        this.invites.set(invites);
+      } catch {
+        this.invites.set([]);
+      }
+    }
+  }
+}

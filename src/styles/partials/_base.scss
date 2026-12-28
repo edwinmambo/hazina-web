@@ -11,8 +11,27 @@ body {
   font-family: v.$font-family-base;
   color: v.$color-text;
   background-color: v.$color-bg;
+  -webkit-font-smoothing: antialiased;
 }
 
-.app-shell {
-  padding: 1.5rem;
+.kpi-card {
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+}
+
+@media print {
+  .hazina-sidebar,
+  .hazina-topbar,
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+  }
 }

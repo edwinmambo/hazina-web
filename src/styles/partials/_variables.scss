@@ -1,12 +1,14 @@
-// Design tokens & Sass variables
-// Override Bootstrap or Material tokens here when adding a UI library.
+// Hazina Fintech Design Tokens & Bootstrap 5 Variable Overrides
 
 $font-family-base:
+  'Inter',
   system-ui,
   -apple-system,
   'Segoe UI',
   'Roboto',
   'Helvetica Neue',
   sans-serif;
-$color-text: #1f2937;
-$color-bg: #fff;
+$brand-primary: #0f766e;
+$brand-accent: #14b8a6;
+$color-text: #0f172a;
+$color-bg: #f8fafc;
