@@ -46,16 +46,22 @@ export class AuthService {
 
   readonly activeRole = computed<GroupRole | null>(() => this.activeMembership()?.role ?? null);
 
-  readonly canManageFinances = computed(() => {
-    const role = this.activeRole();
-    return role === 'CHAIR' || role === 'TREASURER';
+  readonly activeDisplayRole = computed<string>(() => {
+    const m = this.activeMembership();
+    if (!m) return 'MEMBER';
+    return m.isAssistant ? `Assistant ${m.role}` : m.role;
   });
 
+  readonly enableLoans = computed<boolean>(() => this.activeMembership()?.enableLoans ?? true);
+
+  // Strict segregated role helpers
   readonly isChair = computed(() => this.activeRole() === 'CHAIR');
+  readonly isTreasurer = computed(() => this.activeRole() === 'TREASURER');
+  readonly isSecretary = computed(() => this.activeRole() === 'SECRETARY');
 
   readonly canInviteMembers = computed(() => {
     const role = this.activeRole();
-    return role === 'CHAIR' || role === 'SECRETARY' || role === 'TREASURER';
+    return role === 'CHAIR' || role === 'SECRETARY';
   });
 
   constructor() {

@@ -8,6 +8,7 @@ import { MoneyDisplay } from '../../shared/components/money-display';
 import type {
   ArrearsMemberRow,
   ContributionRecord,
+  ContributionRuleRecord,
   MemberRecord,
   PaymentTransactionRecord,
 } from '../../shared/models/api.models';
@@ -18,21 +19,24 @@ import type {
   template: `
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
       <div>
-        <h1 class="h3 fw-bold mb-1">Contributions &amp; M-Pesa Reconciliation</h1>
+        <h1 class="h3 fw-bold mb-1">Chama Contribution Pots &amp; M-Pesa</h1>
         <p class="text-muted small mb-0">
-          Initiate Daraja STK pushes, verify M-Pesa receipts, record manual payments, and track
-          monthly arrears.
+          See your contribution standing, inspect every member’s contributions per pot, manage
+          Merry-Go-Round turns, and self-prompt M-Pesa payments.
         </p>
       </div>
 
       <div class="d-flex flex-wrap gap-2">
-        <button type="button" class="btn btn-success btn-sm" (click)="showStkModal.set(true)">
-          <i class="bi bi-phone-vibrate me-1" aria-hidden="true"></i>Pay via M-Pesa STK
+        <button type="button" class="btn btn-primary btn-sm" (click)="openSelfPromptModal()">
+          <i class="bi bi-phone-vibrate me-1" aria-hidden="true"></i>Prompt M-Pesa Contribution
         </button>
 
-        @if (auth.canManageFinances()) {
-          <button type="button" class="btn btn-primary btn-sm" (click)="showRecordModal.set(true)">
-            <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Record Payment
+        @if (auth.isTreasurer()) {
+          <button
+            type="button"
+            class="btn btn-outline-primary btn-sm"
+            (click)="showRecordModal.set(true)">
+            <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Treasurer: Record Payment
           </button>
         }
       </div>
@@ -43,10 +47,18 @@ import type {
         <button
           type="button"
           class="btn btn-sm"
+          [class.btn-primary]="activeTab() === 'pots'"
+          [class.btn-outline-primary]="activeTab() !== 'pots'"
+          (click)="activeTab.set('pots')">
+          Contribution Pots &amp; Peers ({{ rules().length }})
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm"
           [class.btn-primary]="activeTab() === 'contributions'"
           [class.btn-outline-primary]="activeTab() !== 'contributions'"
           (click)="activeTab.set('contributions')">
-          Posted Contributions ({{ contributions().length }})
+          Posted Ledger Feed ({{ contributions().length }})
         </button>
         <button
           type="button"
@@ -78,7 +90,200 @@ import type {
       </div>
     </div>
 
-    @if (activeTab() === 'contributions') {
+    @if (activeTab() === 'pots') {
+      <div class="d-flex flex-column gap-4">
+        @for (rule of rules(); track rule.id) {
+          <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                <div>
+                  <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <h2 class="h5 fw-bold mb-0">{{ rule.name }}</h2>
+                    <span class="badge text-bg-light border">{{ rule.frequency }}</span>
+                    <span
+                      class="badge"
+                      [class.text-bg-primary]="rule.isMandatory"
+                      [class.text-bg-warning]="!rule.isMandatory">
+                      {{ rule.isMandatory ? 'Mandatory for All' : 'Optional (Opt-In)' }}
+                    </span>
+                    @if (rule.isMerryGoRound) {
+                      <span class="badge text-bg-secondary">Merry-Go-Round</span>
+                    }
+                  </div>
+                  <div class="text-muted small">
+                    Target: <app-money-display [amount]="rule.amount" /> per member ·
+                    {{ rule.potSummary.participantCount }}/{{ rule.potSummary.totalActiveMembers }}
+                    members participating
+                  </div>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  @if (!rule.isMandatory && !rule.isOptInLocked) {
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-secondary"
+                      (click)="toggleOptIn(rule)">
+                      {{ rule.myStanding.isParticipating ? 'Opt Out' : 'Opt In' }}
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-primary"
+                    (click)="openSelfPromptModal(rule)">
+                    Contribute to Pot
+                  </button>
+                </div>
+              </div>
+
+              <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                  <div class="p-3 bg-light rounded-3">
+                    <div class="text-muted small">My Contribution (This Period / All-Time)</div>
+                    <div class="h5 fw-bold mb-0">
+                      <app-money-display [amount]="rule.myStanding.periodContributed" />
+                      <span class="text-muted fs-6 fw-normal">
+                        / Total: <app-money-display [amount]="rule.myStanding.totalContributed" />
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="p-3 bg-light rounded-3">
+                    <div class="text-muted small">Group Pot Collected (Current Period)</div>
+                    <div class="h5 fw-bold mb-0">
+                      <app-money-display [amount]="rule.potSummary.currentPeriodCollected" />
+                      <span class="text-muted fs-6 fw-normal">
+                        of <app-money-display [amount]="rule.potSummary.expectedPerRound" />
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Peer Transparency Table -->
+              <h3 class="h6 fw-bold small text-uppercase text-muted mb-2">
+                All Members’ Contributions Towards {{ rule.name }}
+              </h3>
+              <div class="table-responsive mb-3">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Member</th>
+                      <th>Role</th>
+                      <th class="text-end">This Period</th>
+                      <th class="text-end">Total Contributed</th>
+                      <th class="text-end">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (peer of rule.memberContributions; track peer.membershipId) {
+                      <tr [class.table-primary]="peer.isMe">
+                        <td class="fw-semibold">
+                          {{ peer.fullName }}
+                          @if (peer.isMe) {
+                            <span class="badge text-bg-primary ms-1">You</span>
+                          }
+                        </td>
+                        <td>{{ peer.isAssistant ? 'Assistant ' + peer.role : peer.role }}</td>
+                        <td class="text-end"><app-money-display [amount]="peer.periodPaid" /></td>
+                        <td class="text-end fw-semibold">
+                          <app-money-display [amount]="peer.totalPaid" />
+                        </td>
+                        <td class="text-end">
+                          <span
+                            class="badge"
+                            [class.text-bg-success]="peer.status === 'PAID'"
+                            [class.text-bg-warning]="peer.status === 'PARTIAL'"
+                            [class.text-bg-secondary]="peer.status === 'NOT_OPTED_IN'"
+                            [class.text-bg-light]="peer.status === 'PENDING'">
+                            {{ peer.status }}
+                          </span>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Merry-Go-Round & Special Occasions Schedule -->
+              @if (rule.isMerryGoRound && rule.slots.length > 0) {
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                  <h3 class="h6 fw-bold small text-uppercase text-muted mb-0">
+                    Merry-Go-Round &amp; Special Occasion Turns
+                  </h3>
+                  @if (auth.isChair()) {
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-primary"
+                      [disabled]="busy()"
+                      (click)="ballotShuffle(rule)">
+                      <i class="bi bi-shuffle me-1" aria-hidden="true"></i>Ballot Shuffle Unpaid
+                      Turns
+                    </button>
+                  }
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-0 small">
+                    <thead class="table-light">
+                      <tr>
+                        <th>Round</th>
+                        <th>Period</th>
+                        <th>Recipient / Special Occasion</th>
+                        <th class="text-end">Expected Pot</th>
+                        <th class="text-end">Status / Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (slot of rule.slots; track slot.id) {
+                        <tr>
+                          <td class="fw-semibold">#{{ slot.roundNumber }}</td>
+                          <td>{{ slot.periodLabel }}</td>
+                          <td>
+                            <span class="fw-semibold">{{ slot.recipientName }}</span>
+                            @if (slot.recipientType === 'OCCASION') {
+                              <span class="badge text-bg-info ms-1">Special Occasion</span>
+                            }
+                          </td>
+                          <td class="text-end">
+                            <app-money-display [amount]="slot.expectedAmount" />
+                          </td>
+                          <td class="text-end">
+                            @if (slot.status === 'PAID_OUT') {
+                              <span class="badge text-bg-success">PAID_OUT</span>
+                            } @else {
+                              <div class="d-inline-flex align-items-center gap-1">
+                                <span class="badge text-bg-light border">{{ slot.status }}</span>
+                                @if (auth.isChair()) {
+                                  <button
+                                    type="button"
+                                    class="btn btn-sm btn-link py-0"
+                                    (click)="selectSwapSlot(rule.id, slot.id)">
+                                    {{ swapFirstSlotId() === slot.id ? 'Cancel Swap' : 'Swap' }}
+                                  </button>
+                                }
+                                @if (auth.isTreasurer()) {
+                                  <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-success py-0"
+                                    [disabled]="busy()"
+                                    (click)="disburseSlot(rule.id, slot.id)">
+                                    Pay Out
+                                  </button>
+                                }
+                              </div>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    } @else if (activeTab() === 'contributions') {
       <div class="card border-0 shadow-sm">
         <div class="card-body p-0">
           <div class="table-responsive">
@@ -88,7 +293,7 @@ import type {
                   <th class="ps-3">Date</th>
                   <th>Member</th>
                   <th>Period</th>
-                  <th>Category</th>
+                  <th>Pot / Category</th>
                   <th>Method / Receipt</th>
                   <th class="text-end pe-3">Amount</th>
                 </tr>
@@ -100,7 +305,9 @@ import type {
                     <td class="fw-semibold">{{ c.membership.user.fullName }}</td>
                     <td>{{ c.periodMonth }}</td>
                     <td>
-                      <span class="badge text-bg-light border">{{ c.category }}</span>
+                      <span class="badge text-bg-light border">
+                        {{ c.rule?.name ?? c.category }}
+                      </span>
                     </td>
                     <td>
                       <span class="badge text-bg-success-subtle text-success me-1">
@@ -234,7 +441,7 @@ import type {
       <div class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="stkModalTitle">
         <div class="card shadow-lg border-0" style="max-width: 440px; width: 100%">
           <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
-            <h2 id="stkModalTitle" class="h6 fw-bold mb-0">Initiate M-Pesa STK Push</h2>
+            <h2 id="stkModalTitle" class="h6 fw-bold mb-0">Prompt Yourself &amp; Contribute</h2>
             <button
               type="button"
               class="btn-close"
@@ -243,8 +450,30 @@ import type {
           </div>
           <div class="card-body p-4">
             <form (ngSubmit)="submitStkPush()">
+              @if (rules().length > 0) {
+                <div class="mb-3">
+                  <label for="stkRuleSelect" class="form-label fw-semibold">
+                    Select Contribution Pot
+                  </label>
+                  <select
+                    id="stkRuleSelect"
+                    class="form-select"
+                    name="stkRuleId"
+                    [(ngModel)]="stkRuleId"
+                    (ngModelChange)="onStkRuleSelect($event)">
+                    @for (r of rules(); track r.id) {
+                      <option [ngValue]="r.id">
+                        {{ r.name }} (KES {{ r.amount }} · {{ r.frequency }})
+                      </option>
+                    }
+                    <option value="">Custom Savings Contribution</option>
+                  </select>
+                </div>
+              }
               <div class="mb-3">
-                <label for="stkAmountInput" class="form-label fw-semibold">Amount (KES)</label>
+                <label for="stkAmountInput" class="form-label fw-semibold">
+                  Amount You Are Giving (KES)
+                </label>
                 <input
                   id="stkAmountInput"
                   type="number"
@@ -252,18 +481,6 @@ import type {
                   name="stkAmount"
                   [(ngModel)]="stkAmount"
                   required />
-              </div>
-              <div class="mb-3">
-                <label for="stkCategorySelect" class="form-label fw-semibold">Fund Category</label>
-                <select
-                  id="stkCategorySelect"
-                  class="form-select"
-                  name="stkCategory"
-                  [(ngModel)]="stkCategory">
-                  <option value="MONTHLY_DUES">MONTHLY_DUES (Savings 3000)</option>
-                  <option value="MERRY_GO_ROUND">MERRY_GO_ROUND (Pool 3100)</option>
-                  <option value="SPECIAL_FUND">SPECIAL_FUND (Welfare 3100)</option>
-                </select>
               </div>
               <div class="form-check mb-3">
                 <input
@@ -276,8 +493,8 @@ import type {
                   Auto-deliver mock Daraja callback immediately
                 </label>
               </div>
-              <button type="submit" class="btn btn-success w-100" [disabled]="busy()">
-                Send STK Prompt
+              <button type="submit" class="btn btn-primary w-100" [disabled]="busy()">
+                Send M-Pesa STK Prompt
               </button>
             </form>
           </div>
@@ -289,7 +506,9 @@ import type {
       <div class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="recordModalTitle">
         <div class="card shadow-lg border-0" style="max-width: 480px; width: 100%">
           <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
-            <h2 id="recordModalTitle" class="h6 fw-bold mb-0">Record Member Contribution</h2>
+            <h2 id="recordModalTitle" class="h6 fw-bold mb-0">
+              Treasurer: Record Member Contribution
+            </h2>
             <button
               type="button"
               class="btn-close"
@@ -311,6 +530,22 @@ import type {
                   }
                 </select>
               </div>
+              @if (rules().length > 0) {
+                <div class="mb-3">
+                  <label for="recRuleSelect" class="form-label fw-semibold">Contribution Pot</label>
+                  <select
+                    id="recRuleSelect"
+                    class="form-select"
+                    name="recRuleId"
+                    [(ngModel)]="recRuleId"
+                    (ngModelChange)="onRecRuleSelect($event)">
+                    @for (r of rules(); track r.id) {
+                      <option [ngValue]="r.id">{{ r.name }} (KES {{ r.amount }})</option>
+                    }
+                    <option value="">General Savings / Dues</option>
+                  </select>
+                </div>
+              }
               <div class="row g-2 mb-3">
                 <div class="col-6">
                   <label for="recAmountInput" class="form-label fw-semibold">Amount (KES)</label>
@@ -382,7 +617,7 @@ import type {
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background-color: rgb(15 23 42 / 55%);
+      background-color: rgb(17 19 24 / 55%);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -396,8 +631,9 @@ export class ContributionsPage {
   private readonly api = inject(HazinaApiService);
   private readonly toasts = inject(ToastService);
 
-  protected readonly activeTab = signal<'contributions' | 'mpesa' | 'arrears'>('contributions');
+  protected readonly activeTab = signal<'pots' | 'contributions' | 'mpesa' | 'arrears'>('pots');
   protected readonly filterMonth = signal('2026-12');
+  protected readonly rules = signal<ContributionRuleRecord[]>([]);
   protected readonly contributions = signal<ContributionRecord[]>([]);
   protected readonly payments = signal<PaymentTransactionRecord[]>([]);
   protected readonly arrears = signal<ArrearsMemberRow[]>([]);
@@ -405,14 +641,18 @@ export class ContributionsPage {
 
   protected readonly showStkModal = signal(false);
   protected readonly showRecordModal = signal(false);
+  protected readonly swapFirstSlotId = signal<string | null>(null);
+  protected readonly swapRuleId = signal<string | null>(null);
   protected readonly busy = signal(false);
 
-  protected stkAmount = 5000;
+  protected stkRuleId = '';
+  protected stkAmount = 1000;
   protected stkCategory: 'MONTHLY_DUES' | 'MERRY_GO_ROUND' | 'SPECIAL_FUND' = 'MONTHLY_DUES';
   protected stkAutoComplete = true;
 
   protected recMembershipId = '';
-  protected recAmount = 5000;
+  protected recRuleId = '';
+  protected recAmount = 1000;
   protected recPeriod = '2026-12';
   protected recCategory: 'MONTHLY_DUES' | 'MERRY_GO_ROUND' | 'SPECIAL_FUND' = 'MONTHLY_DUES';
   protected recMethod: 'CASH' | 'MPESA' | 'BANK_TRANSFER' = 'MPESA';
@@ -434,6 +674,103 @@ export class ContributionsPage {
     }
   }
 
+  protected openSelfPromptModal(rule?: ContributionRuleRecord): void {
+    const chosen = rule ?? this.rules()[0];
+    if (chosen) {
+      this.stkRuleId = chosen.id;
+      this.stkAmount = Number(chosen.amount) || 1000;
+      this.stkCategory = chosen.isMerryGoRound ? 'MERRY_GO_ROUND' : 'MONTHLY_DUES';
+    }
+    this.showStkModal.set(true);
+  }
+
+  protected onStkRuleSelect(ruleId: string): void {
+    const chosen = this.rules().find(r => r.id === ruleId);
+    if (chosen) {
+      this.stkAmount = Number(chosen.amount) || 1000;
+      this.stkCategory = chosen.isMerryGoRound ? 'MERRY_GO_ROUND' : 'MONTHLY_DUES';
+    }
+  }
+
+  protected onRecRuleSelect(ruleId: string): void {
+    const chosen = this.rules().find(r => r.id === ruleId);
+    if (chosen) {
+      this.recAmount = Number(chosen.amount) || 1000;
+      this.recCategory = chosen.isMerryGoRound ? 'MERRY_GO_ROUND' : 'MONTHLY_DUES';
+    }
+  }
+
+  protected async toggleOptIn(rule: ContributionRuleRecord): Promise<void> {
+    const groupId = this.auth.activeGroupId();
+    if (!groupId) return;
+    try {
+      const next = !rule.myStanding.isParticipating;
+      await this.api.toggleRuleOptIn(groupId, rule.id, next);
+      this.toasts.show(next ? `Opted into ${rule.name}` : `Opted out of ${rule.name}`);
+      await this.loadData(groupId, this.filterMonth());
+    } catch {
+      this.toasts.show('Could not update opt-in standing', 'danger');
+    }
+  }
+
+  protected async ballotShuffle(rule: ContributionRuleRecord): Promise<void> {
+    const groupId = this.auth.activeGroupId();
+    if (!groupId) return;
+    this.busy.set(true);
+    try {
+      await this.api.ballotShuffleRule(groupId, rule.id);
+      this.toasts.show('Unpaid member turns ballot-shuffled!');
+      await this.loadData(groupId, this.filterMonth());
+    } catch {
+      this.toasts.show('Ballot shuffle failed', 'danger');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async selectSwapSlot(ruleId: string, slotId: string): Promise<void> {
+    const current = this.swapFirstSlotId();
+    if (!current || this.swapRuleId() !== ruleId) {
+      this.swapRuleId.set(ruleId);
+      this.swapFirstSlotId.set(slotId);
+      this.toasts.show('Select a second unpaid turn to swap payout positions', 'info');
+      return;
+    }
+    if (current === slotId) {
+      this.swapFirstSlotId.set(null);
+      return;
+    }
+
+    const groupId = this.auth.activeGroupId();
+    if (!groupId) return;
+    this.busy.set(true);
+    try {
+      await this.api.swapRuleSlots(groupId, ruleId, current, slotId);
+      this.swapFirstSlotId.set(null);
+      this.toasts.show('Merry-Go-Round turns swapped!');
+      await this.loadData(groupId, this.filterMonth());
+    } catch {
+      this.toasts.show('Could not swap turns', 'danger');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async disburseSlot(ruleId: string, slotId: string): Promise<void> {
+    const groupId = this.auth.activeGroupId();
+    if (!groupId) return;
+    this.busy.set(true);
+    try {
+      await this.api.disburseRuleSlot(groupId, ruleId, slotId);
+      this.toasts.show('Round payout posted to double-entry ledger!');
+      await this.loadData(groupId, this.filterMonth());
+    } catch {
+      this.toasts.show('Could not disburse round payout — check pool liquidity', 'danger');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   protected async submitStkPush(): Promise<void> {
     const groupId = this.auth.activeGroupId();
     if (!groupId) return;
@@ -443,6 +780,7 @@ export class ContributionsPage {
         idempotencyKey: crypto.randomUUID(),
         amount: String(this.stkAmount),
         purpose: 'CONTRIBUTION',
+        ...(this.stkRuleId ? { ruleId: this.stkRuleId } : {}),
         contributionCategory: this.stkCategory,
         periodMonth: this.filterMonth(),
         autoCompleteMock: this.stkAutoComplete,
@@ -450,7 +788,7 @@ export class ContributionsPage {
       this.showStkModal.set(false);
       this.toasts.show(
         this.stkAutoComplete
-          ? 'M-Pesa STK Push reconciled & posted to ledger!'
+          ? 'M-Pesa STK Push reconciled & posted to Chama pot!'
           : 'M-Pesa STK Push sent — awaiting callback in M-Pesa tab'
       );
       await this.loadData(groupId, this.filterMonth());
@@ -489,6 +827,7 @@ export class ContributionsPage {
       await this.api.recordContribution(groupId, {
         idempotencyKey: crypto.randomUUID(),
         membershipId: this.recMembershipId,
+        ...(this.recRuleId ? { ruleId: this.recRuleId } : {}),
         category: this.recCategory,
         amount: String(this.recAmount),
         periodMonth: this.recPeriod,
@@ -507,18 +846,24 @@ export class ContributionsPage {
   }
 
   private async loadData(groupId: string, month: string): Promise<void> {
-    const [contribs, payments, dash, members] = await Promise.all([
+    const [rules, contribs, payments, dash, members] = await Promise.all([
+      this.api.listRules(groupId),
       this.api.listContributions(groupId, { periodMonth: month }),
       this.api.listPayments(groupId),
       this.api.getDashboard(groupId, month),
       this.api.listMembers(groupId),
     ]);
+    this.rules.set(rules);
     this.contributions.set(contribs.items);
     this.payments.set(payments);
     this.arrears.set(dash.arrears.membersInArrears);
     this.members.set(members);
     if (!this.recMembershipId && members.length > 0) {
       this.recMembershipId = members[0].id;
+    }
+    if (!this.recRuleId && rules.length > 0) {
+      this.recRuleId = rules[0].id;
+      this.recAmount = Number(rules[0].amount) || 1000;
     }
   }
 }

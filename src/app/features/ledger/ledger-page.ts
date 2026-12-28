@@ -15,14 +15,14 @@ import type { JournalEntryRecord, TrialBalanceReport } from '../../shared/models
       <div>
         <h1 class="h3 fw-bold mb-1">Immutable Double-Entry General Ledger</h1>
         <p class="text-muted small mb-0">
-          Append-only PostgreSQL journal protected by DB triggers — corrections post offsetting
-          reversals.
+          Append-only PostgreSQL journal protected by DB triggers — Treasurer corrections post
+          offsetting reversals.
         </p>
       </div>
 
-      @if (auth.canManageFinances()) {
+      @if (auth.isTreasurer()) {
         <button type="button" class="btn btn-primary btn-sm" (click)="showExpenseModal.set(true)">
-          <i class="bi bi-receipt me-1" aria-hidden="true"></i>Record Group Expense
+          <i class="bi bi-receipt me-1" aria-hidden="true"></i>Treasurer: Record Group Expense
         </button>
       }
     </div>
@@ -96,6 +96,7 @@ import type { JournalEntryRecord, TrialBalanceReport } from '../../shared/models
             (ngModelChange)="onTypeChange($event)">
             <option value="">All Reference Types</option>
             <option value="CONTRIBUTION">CONTRIBUTION</option>
+            <option value="PAYOUT">PAYOUT</option>
             <option value="LOAN_DISBURSEMENT">LOAN_DISBURSEMENT</option>
             <option value="LOAN_REPAYMENT">LOAN_REPAYMENT</option>
             <option value="LOAN_FINE">LOAN_FINE</option>
@@ -130,9 +131,7 @@ import type { JournalEntryRecord, TrialBalanceReport } from '../../shared/models
                 </div>
               </div>
 
-              @if (
-                auth.canManageFinances() && !entry.reversedBy && entry.referenceType !== 'REVERSAL'
-              ) {
+              @if (auth.isTreasurer() && !entry.reversedBy && entry.referenceType !== 'REVERSAL') {
                 <button
                   type="button"
                   class="btn btn-sm btn-outline-danger"
@@ -275,7 +274,7 @@ import type { JournalEntryRecord, TrialBalanceReport } from '../../shared/models
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background-color: rgb(15 23 42 / 55%);
+      background-color: rgb(17 19 24 / 55%);
       display: flex;
       align-items: center;
       justify-content: center;

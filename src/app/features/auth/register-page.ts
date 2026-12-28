@@ -14,7 +14,7 @@ import { AuthService } from '../../core/auth/auth-service';
         <div class="mb-4">
           <h1 class="h4 fw-bold mb-1">Create your Hazina Account</h1>
           <p class="text-muted small mb-0">
-            Start a new Chama or join an existing group using an invite code.
+            Start a new Chama or claim your pre-onboarded membership using your phone number.
           </p>
         </div>
 
@@ -83,7 +83,7 @@ import { AuthService } from '../../core/auth/auth-service';
               class="form-control"
               name="inviteCode"
               [(ngModel)]="inviteCode"
-              placeholder="e.g. HZN-TWENDE" />
+              placeholder="e.g. HZN-COUSINS" />
           </div>
 
           <button
@@ -103,7 +103,7 @@ import { AuthService } from '../../core/auth/auth-service';
   `,
   styles: `
     .auth-page {
-      background: radial-gradient(circle at top left, #ccfbf1 0%, #f8fafc 55%, #e2e8f0 100%);
+      background: radial-gradient(circle at top left, #e0e7ff 0%, #f6f5f0 58%, #ede9fe 100%);
     }
   `,
 })

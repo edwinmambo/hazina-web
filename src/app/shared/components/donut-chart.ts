@@ -7,7 +7,7 @@ export interface AllocationSliceInput {
   amount: string;
 }
 
-const PALETTE = ['#0f766e', '#0284c7', '#d97706', '#6366f1'];
+const PALETTE = ['#4338ca', '#d97706', '#7c3aed', '#0284c7'];
 
 @Component({
   selector: 'app-donut-chart',
@@ -21,7 +21,7 @@ const PALETTE = ['#0f766e', '#0284c7', '#d97706', '#6366f1'];
           height="160"
           role="img"
           aria-label="Chama asset allocation donut chart">
-          <circle cx="80" cy="80" r="58" fill="none" stroke="#e2e8f0" stroke-width="18" />
+          <circle cx="80" cy="80" r="58" fill="none" stroke="#e6e4dc" stroke-width="18" />
           @for (seg of segments(); track seg.code) {
             <circle
               cx="80"

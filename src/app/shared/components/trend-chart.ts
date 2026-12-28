@@ -16,13 +16,13 @@ export interface MonthlyTrendPoint {
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div class="d-flex flex-wrap gap-3 small">
           <span class="d-inline-flex align-items-center gap-1">
-            <span class="legend-dot bg-emerald"></span> Contributions
+            <span class="legend-dot bg-indigo"></span> Contributions
           </span>
           <span class="d-inline-flex align-items-center gap-1">
-            <span class="legend-dot bg-sky"></span> Loan Repayments
+            <span class="legend-dot bg-plum"></span> Loan Repayments
           </span>
           <span class="d-inline-flex align-items-center gap-1">
-            <span class="legend-dot bg-amber"></span> Loan Disbursements
+            <span class="legend-dot bg-amber"></span> Payouts &amp; Disbursements
           </span>
         </div>
         <span class="text-muted small">6-Month Cashflow (KES)</span>
@@ -54,7 +54,7 @@ export interface MonthlyTrendPoint {
               width="16"
               [attr.height]="bar.hContrib"
               rx="4"
-              fill="#0f766e">
+              fill="#4338ca">
               <title>{{ bar.month }} Contributions: KES {{ bar.contribRaw }}</title>
             </rect>
             <rect
@@ -63,7 +63,7 @@ export interface MonthlyTrendPoint {
               width="16"
               [attr.height]="bar.hRepay"
               rx="4"
-              fill="#0284c7">
+              fill="#7c3aed">
               <title>{{ bar.month }} Repayments: KES {{ bar.repayRaw }}</title>
             </rect>
             <rect
@@ -107,12 +107,12 @@ export interface MonthlyTrendPoint {
       border-radius: 50%;
     }
 
-    .bg-emerald {
-      background-color: #0f766e;
+    .bg-indigo {
+      background-color: #4338ca;
     }
 
-    .bg-sky {
-      background-color: #0284c7;
+    .bg-plum {
+      background-color: #7c3aed;
     }
 
     .bg-amber {

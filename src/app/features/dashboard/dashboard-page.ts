@@ -24,6 +24,11 @@ import type { DashboardOverview } from '../../shared/models/api.models';
       </div>
 
       <div class="d-flex align-items-center gap-2">
+        @if (auth.isChair()) {
+          <a routerLink="/setup" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-sliders2 me-1" aria-hidden="true"></i>Chama Rules &amp; Settings
+          </a>
+        }
         @if (data()?.kpis?.isLedgerBalanced) {
           <span
             class="badge text-bg-success-subtle text-success border border-success-subtle px-3 py-2">
@@ -58,7 +63,7 @@ import type { DashboardOverview } from '../../shared/models/api.models';
               <div class="h4 fw-bold mb-1">
                 <app-money-display [amount]="d.kpis.poolBalance" [currency]="d.group.currency" />
               </div>
-              <div class="text-muted small">Account 1000 · Ready for disbursement</div>
+              <div class="text-muted small">Account 1000 · Ready for payout</div>
             </div>
           </div>
         </div>
@@ -94,26 +99,46 @@ import type { DashboardOverview } from '../../shared/models/api.models';
           </div>
         </div>
 
-        <div class="col-sm-6 col-xl-3">
-          <div class="card border-0 shadow-sm h-100 kpi-card">
-            <div class="card-body">
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="text-muted small fw-semibold">Active Loans Principal</span>
-                <span class="kpi-icon bg-warning-subtle text-warning">
-                  <i class="bi bi-bank2" aria-hidden="true"></i>
-                </span>
-              </div>
-              <div class="h4 fw-bold mb-1">
-                <app-money-display
-                  [amount]="d.kpis.loansReceivable"
-                  [currency]="d.group.currency" />
-              </div>
-              <div class="text-muted small">
-                {{ d.kpis.activeLoansCount }} active · {{ d.kpis.pendingLoansCount }} pending review
+        @if (auth.enableLoans()) {
+          <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100 kpi-card">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="text-muted small fw-semibold">Active Loans Principal</span>
+                  <span class="kpi-icon bg-warning-subtle text-warning">
+                    <i class="bi bi-bank2" aria-hidden="true"></i>
+                  </span>
+                </div>
+                <div class="h4 fw-bold mb-1">
+                  <app-money-display
+                    [amount]="d.kpis.loansReceivable"
+                    [currency]="d.group.currency" />
+                </div>
+                <div class="text-muted small">
+                  {{ d.kpis.activeLoansCount }} active · {{ d.kpis.pendingLoansCount }} pending
+                  review
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        } @else {
+          <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100 kpi-card">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="text-muted small fw-semibold">Merry-Go-Round &amp; Kitty Pool</span>
+                  <span class="kpi-icon bg-warning-subtle text-warning">
+                    <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                  </span>
+                </div>
+                <div class="h4 fw-bold mb-1">
+                  <app-money-display [amount]="d.kpis.welfareFund" [currency]="d.group.currency" />
+                </div>
+                <div class="text-muted small">Loans OFF · Pure rotational &amp; welfare pots</div>
+              </div>
+            </div>
+          </div>
+        }
 
         <div class="col-sm-6 col-xl-3">
           <div class="card border-0 shadow-sm h-100 kpi-card">
@@ -128,8 +153,8 @@ import type { DashboardOverview } from '../../shared/models/api.models';
                 <app-money-display [amount]="d.kpis.memberSavings" [currency]="d.group.currency" />
               </div>
               <div class="text-muted small">
-                Welfare: <app-money-display [amount]="d.kpis.welfareFund" /> · Interest:
-                <app-money-display [amount]="d.kpis.interestIncome" />
+                Welfare: <app-money-display [amount]="d.kpis.welfareFund" /> · Members:
+                {{ d.group.memberCount }}
               </div>
             </div>
           </div>
@@ -140,7 +165,7 @@ import type { DashboardOverview } from '../../shared/models/api.models';
         <div class="col-lg-8">
           <div class="card border-0 shadow-sm h-100">
             <div class="card-header bg-white py-3 border-0">
-              <h2 class="h6 fw-bold mb-0">Monthly Cashflow &amp; Lending Velocity</h2>
+              <h2 class="h6 fw-bold mb-0">Monthly Cashflow &amp; Payout Velocity</h2>
             </div>
             <div class="card-body pt-0">
               <app-trend-chart [series]="d.charts.monthlyTrends" />
@@ -165,8 +190,8 @@ import type { DashboardOverview } from '../../shared/models/api.models';
           <div class="card border-0 shadow-sm h-100">
             <div
               class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-              <h2 class="h6 fw-bold mb-0">Overdue Contributions ({{ d.arrears.periodMonth }})</h2>
-              <a routerLink="/contributions" class="btn btn-sm btn-outline-primary">Reconcile</a>
+              <h2 class="h6 fw-bold mb-0">Contribution Standing ({{ d.arrears.periodMonth }})</h2>
+              <a routerLink="/contributions" class="btn btn-sm btn-outline-primary">View Pots</a>
             </div>
             <div class="card-body p-0">
               @if (d.arrears.membersInArrears.length === 0) {
@@ -262,7 +287,7 @@ import type { DashboardOverview } from '../../shared/models/api.models';
   `,
 })
 export class DashboardPage {
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly api = inject(HazinaApiService);
 
   protected readonly selectedMonth = signal('2026-12');

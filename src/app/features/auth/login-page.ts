@@ -26,20 +26,20 @@ interface DemoAccount {
                 </span>
                 <span class="fs-4 fw-bold">Hazina</span>
               </div>
-              <h1 class="h3 fw-bold mb-3">Auditable Chama &amp; SACCO Savings OS</h1>
+              <h1 class="h3 fw-bold mb-3">Transparent Chama &amp; Merry-Go-Round OS</h1>
               <p class="text-white-50 mb-4">
-                Replace scattered WhatsApp threads and fragile spreadsheets with an immutable
-                double-entry ledger, M-Pesa reconciliation, and transparent loan schedules.
+                Configure custom contribution pots, peer-transparent merry-go-round turns, special
+                occasions, and optional Chama loans backed by an immutable double-entry ledger.
               </p>
             </div>
 
             <div class="small border-top border-secondary pt-3">
               <div class="d-flex align-items-center gap-2 mb-1">
-                <i class="bi bi-shield-lock-fill text-info" aria-hidden="true"></i>
-                <span>PostgreSQL append-only immutable ledger</span>
+                <i class="bi bi-shield-lock-fill text-warning" aria-hidden="true"></i>
+                <span>Segregated Chair, Treasurer, Secretary &amp; Member roles</span>
               </div>
               <div class="d-flex align-items-center gap-2">
-                <i class="bi bi-phone-vibrate-fill text-warning" aria-hidden="true"></i>
+                <i class="bi bi-phone-vibrate-fill text-info" aria-hidden="true"></i>
                 <span>Daraja-ready M-Pesa &amp; offline mobile sync</span>
               </div>
             </div>
@@ -94,7 +94,7 @@ interface DemoAccount {
 
             <div class="mt-4 pt-3 border-top">
               <div class="text-muted small fw-semibold mb-2">
-                Quick Demo Access — Kilimani Twende Chama:
+                Quick Demo Access — Wamuyu Cousins Chama &amp; Kilimani Twende:
               </div>
               <div class="d-flex flex-wrap gap-2">
                 @for (demo of demoAccounts; track demo.email) {
@@ -121,25 +121,25 @@ interface DemoAccount {
   `,
   styles: `
     .auth-page {
-      background: radial-gradient(circle at top left, #ccfbf1 0%, #f8fafc 55%, #e2e8f0 100%);
+      background: radial-gradient(circle at top left, #e0e7ff 0%, #f6f5f0 58%, #ede9fe 100%);
     }
 
     .auth-shell {
       width: 100%;
       max-width: 920px;
-      border-radius: 1rem;
+      border-radius: 1.25rem;
     }
 
     .auth-hero {
-      background: linear-gradient(160deg, #0b3b36 0%, #0f172a 100%);
+      background: linear-gradient(160deg, #111318 0%, #1e1b4b 55%, #4338ca 100%);
     }
 
     .hero-logo {
       width: 38px;
       height: 38px;
       border-radius: 10px;
-      background-color: #14b8a6;
-      color: #042f2e;
+      background-color: #818cf8;
+      color: #111318;
     }
   `,
 })
@@ -154,6 +154,7 @@ export class LoginPage {
 
   protected readonly demoAccounts: DemoAccount[] = [
     { label: 'Wanjiku', role: 'CHAIR', email: 'chair@hazina.demo' },
+    { label: 'Brian', role: 'Asst CHAIR', email: 'brian@hazina.demo' },
     { label: 'Otieno', role: 'TREASURER', email: 'treasurer@hazina.demo' },
     { label: 'Amina', role: 'SECRETARY', email: 'secretary@hazina.demo' },
     { label: 'Kamau', role: 'MEMBER', email: 'kamau@hazina.demo' },

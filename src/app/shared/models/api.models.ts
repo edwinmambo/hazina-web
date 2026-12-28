@@ -1,4 +1,5 @@
 export type GroupRole = 'CHAIR' | 'TREASURER' | 'SECRETARY' | 'MEMBER';
+export type RuleFrequency = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' | 'ONE_OFF';
 
 export interface UserProfile {
   id: string;
@@ -15,6 +16,8 @@ export interface AuthMembership {
   groupSlug: string;
   currency: string;
   role: GroupRole;
+  isAssistant?: boolean;
+  enableLoans?: boolean;
   inviteCode: string;
 }
 
@@ -32,16 +35,99 @@ export interface GroupSummary {
   slug: string;
   description: string | null;
   currency: string;
+  enableLoans?: boolean;
   contributionAmount: string;
   welfareAmount: string;
   contributionDayOfMonth: number;
+  loanInterestRatePercent?: string;
+  loanInterestType?: 'FLAT' | 'REDUCING_BALANCE';
+  maxLoanMultiplier?: string;
+  maxLoanAmount?: string | null;
   inviteCode: string;
   myRole: GroupRole;
+  isAssistant?: boolean;
   myMembershipId: string;
   memberCount: number;
   poolBalance: string;
   totalSavings: string;
   activeLoansPrincipal: string;
+}
+
+export interface GroupDetailsResponse {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  currency: string;
+  enableLoans: boolean;
+  contributionAmount: string;
+  welfareAmount: string;
+  contributionDayOfMonth: number;
+  loanInterestRatePercent: string;
+  loanInterestType: 'FLAT' | 'REDUCING_BALANCE';
+  maxLoanMultiplier: string;
+  maxLoanAmount: string | null;
+  lateFineAmount: string;
+  inviteCode: string;
+  myRole: GroupRole | null;
+  isAssistant: boolean;
+  myMembershipId: string | null;
+  memberCount: number;
+}
+
+export interface RulePeerContribution {
+  membershipId: string;
+  fullName: string;
+  phone: string;
+  role: GroupRole;
+  isAssistant: boolean;
+  isMe: boolean;
+  isParticipating: boolean;
+  periodPaid: string;
+  totalPaid: string;
+  status: 'PAID' | 'PARTIAL' | 'PENDING' | 'NOT_OPTED_IN';
+}
+
+export interface MerryGoRoundSlotRecord {
+  id: string;
+  roundNumber: number;
+  periodLabel: string;
+  recipientType: 'MEMBER' | 'OCCASION';
+  membershipId: string | null;
+  occasionTitle: string | null;
+  recipientName: string;
+  expectedAmount: string;
+  status: 'UPCOMING' | 'COLLECTING' | 'PAID_OUT';
+  paidOutAt: string | null;
+}
+
+export interface ContributionRuleRecord {
+  id: string;
+  groupId: string;
+  name: string;
+  description: string | null;
+  amount: string;
+  frequency: RuleFrequency;
+  isMandatory: boolean;
+  isMerryGoRound: boolean;
+  isOptInLocked: boolean;
+  currentPeriod: string;
+  myStanding: {
+    isParticipating: boolean;
+    periodContributed: string;
+    totalContributed: string;
+    periodRemaining: string;
+    status: 'PAID' | 'PARTIAL' | 'PENDING' | 'NOT_OPTED_IN';
+  };
+  potSummary: {
+    participantCount: number;
+    totalActiveMembers: number;
+    expectedPerRound: string;
+    currentPeriodCollected: string;
+    totalCollectedAllTime: string;
+  };
+  memberContributions: RulePeerContribution[];
+  slots: MerryGoRoundSlotRecord[];
 }
 
 export interface DashboardOverview {
@@ -113,6 +199,8 @@ export interface MemberRecord {
   groupId: string;
   userId: string;
   role: GroupRole;
+  isAssistant?: boolean;
+  roleLabel?: string;
   status: 'ACTIVE' | 'SUSPENDED' | 'LEFT';
   joinedAt: string;
   user: {
@@ -120,6 +208,7 @@ export interface MemberRecord {
     fullName: string;
     email: string;
     phone: string;
+    isPlaceholder?: boolean;
   };
   balances: {
     savings: string;
@@ -144,6 +233,8 @@ export interface InviteRecord {
 export interface ContributionRecord {
   id: string;
   membershipId: string;
+  ruleId?: string | null;
+  rule?: { id: string; name: string; frequency: RuleFrequency } | null;
   category: 'MONTHLY_DUES' | 'MERRY_GO_ROUND' | 'SPECIAL_FUND';
   amount: string;
   periodMonth: string;

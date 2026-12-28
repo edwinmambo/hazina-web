@@ -14,17 +14,28 @@ import type { GroupRole, InviteRecord, MemberRecord } from '../../shared/models/
   template: `
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
       <div>
-        <h1 class="h3 fw-bold mb-1">Members &amp; Role Governance</h1>
+        <h1 class="h3 fw-bold mb-1">Members &amp; Segregated Role Governance</h1>
         <p class="text-muted small mb-0">
-          Manage Chama officials, invite members, and audit individual equity &amp; loan balances.
+          Chairman, Assistant Chairman, Treasurer, Secretary, Assistant Secretary, and Members with
+          segregated permissions.
         </p>
       </div>
 
-      @if (auth.canInviteMembers()) {
-        <button type="button" class="btn btn-primary btn-sm" (click)="showInviteModal.set(true)">
-          <i class="bi bi-person-plus-fill me-1" aria-hidden="true"></i>Invite Member
-        </button>
-      }
+      <div class="d-flex flex-wrap gap-2">
+        @if (auth.isChair()) {
+          <button type="button" class="btn btn-primary btn-sm" (click)="showManualModal.set(true)">
+            <i class="bi bi-telephone-plus me-1" aria-hidden="true"></i>Pre-Onboard by Phone
+          </button>
+        }
+        @if (auth.canInviteMembers()) {
+          <button
+            type="button"
+            class="btn btn-outline-primary btn-sm"
+            (click)="showInviteModal.set(true)">
+            <i class="bi bi-person-plus-fill me-1" aria-hidden="true"></i>Generate Invite Code
+          </button>
+        }
+      </div>
     </div>
 
     <div class="card border-0 shadow-sm mb-4">
@@ -34,10 +45,12 @@ import type { GroupRole, InviteRecord, MemberRecord } from '../../shared/models/
             <thead class="table-light small">
               <tr>
                 <th class="ps-3">Member</th>
-                <th>Role</th>
+                <th>Segregated Role</th>
                 <th class="text-end">Savings (3000)</th>
-                <th class="text-end">Welfare (3100)</th>
-                <th class="text-end">Active Loan (1100)</th>
+                <th class="text-end">Merry-Go-Round / Kitty (3100)</th>
+                @if (auth.enableLoans()) {
+                  <th class="text-end">Active Loan (1100)</th>
+                }
                 <th class="text-end pe-3">Statement</th>
               </tr>
             </thead>
@@ -45,27 +58,49 @@ import type { GroupRole, InviteRecord, MemberRecord } from '../../shared/models/
               @for (m of members(); track m.id) {
                 <tr>
                   <td class="ps-3">
-                    <div class="fw-semibold">{{ m.user.fullName }}</div>
+                    <div class="fw-semibold">
+                      {{ m.user.fullName }}
+                      @if (m.user.isPlaceholder) {
+                        <span class="badge text-bg-warning ms-1">Awaiting Sign-Up</span>
+                      }
+                    </div>
                     <div class="text-muted small">{{ m.user.phone }} · {{ m.user.email }}</div>
                   </td>
                   <td>
                     @if (auth.isChair()) {
-                      <label [for]="'roleSelect-' + m.id" class="visually-hidden">
-                        Role for {{ m.user.fullName }}
-                      </label>
-                      <select
-                        [id]="'roleSelect-' + m.id"
-                        class="form-select form-select-sm"
-                        style="width: 145px"
-                        [ngModel]="m.role"
-                        (ngModelChange)="changeRole(m, $event)">
-                        <option value="CHAIR">CHAIR</option>
-                        <option value="TREASURER">TREASURER</option>
-                        <option value="SECRETARY">SECRETARY</option>
-                        <option value="MEMBER">MEMBER</option>
-                      </select>
+                      <div class="d-flex align-items-center gap-2">
+                        <label [for]="'roleSelect-' + m.id" class="visually-hidden">
+                          Role for {{ m.user.fullName }}
+                        </label>
+                        <select
+                          [id]="'roleSelect-' + m.id"
+                          class="form-select form-select-sm"
+                          style="width: 145px"
+                          [ngModel]="m.role"
+                          (ngModelChange)="changeRole(m, $event, false)">
+                          <option value="CHAIR">CHAIR</option>
+                          <option value="TREASURER">TREASURER</option>
+                          <option value="SECRETARY">SECRETARY</option>
+                          <option value="MEMBER">MEMBER</option>
+                        </select>
+                        @if (m.role === 'CHAIR' || m.role === 'SECRETARY') {
+                          <div class="form-check mb-0 small">
+                            <input
+                              [id]="'asstCheck-' + m.id"
+                              class="form-check-input"
+                              type="checkbox"
+                              [checked]="m.isAssistant"
+                              (change)="changeRole(m, m.role, !m.isAssistant)" />
+                            <label [for]="'asstCheck-' + m.id" class="form-check-label">
+                              Asst
+                            </label>
+                          </div>
+                        }
+                      </div>
                     } @else {
-                      <span class="badge text-bg-secondary">{{ m.role }}</span>
+                      <span class="badge text-bg-secondary">
+                        {{ m.roleLabel ?? (m.isAssistant ? 'Assistant ' + m.role : m.role) }}
+                      </span>
                     }
                   </td>
                   <td class="text-end fw-semibold">
@@ -74,9 +109,11 @@ import type { GroupRole, InviteRecord, MemberRecord } from '../../shared/models/
                   <td class="text-end">
                     <app-money-display [amount]="m.balances.welfare" />
                   </td>
-                  <td class="text-end text-warning-emphasis fw-semibold">
-                    <app-money-display [amount]="m.balances.loanPrincipal" />
-                  </td>
+                  @if (auth.enableLoans()) {
+                    <td class="text-end text-warning-emphasis fw-semibold">
+                      <app-money-display [amount]="m.balances.loanPrincipal" />
+                    </td>
+                  }
                   <td class="text-end pe-3">
                     <a
                       [routerLink]="['/reports']"
@@ -139,6 +176,84 @@ import type { GroupRole, InviteRecord, MemberRecord } from '../../shared/models/
       </div>
     }
 
+    @if (showManualModal()) {
+      <div
+        class="modal-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="manualMemberTitle">
+        <div class="card shadow-lg border-0" style="max-width: 440px; width: 100%">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+            <h2 id="manualMemberTitle" class="h6 fw-bold mb-0">Pre-Onboard Member by Phone</h2>
+            <button
+              type="button"
+              class="btn-close"
+              aria-label="Close modal"
+              (click)="showManualModal.set(false)"></button>
+          </div>
+          <div class="card-body p-4">
+            <p class="small text-muted">
+              Adds the member and their role immediately. When they register with this phone number,
+              their Chama profile links automatically.
+            </p>
+            <form (ngSubmit)="submitManualMember()">
+              <div class="mb-3">
+                <label for="manualNameInput" class="form-label fw-semibold">Full Name</label>
+                <input
+                  id="manualNameInput"
+                  type="text"
+                  class="form-control"
+                  name="manualName"
+                  [(ngModel)]="manualName"
+                  placeholder="e.g. Brian Mwangi"
+                  required />
+              </div>
+              <div class="mb-3">
+                <label for="manualPhoneInput" class="form-label fw-semibold">Kenyan Phone</label>
+                <input
+                  id="manualPhoneInput"
+                  type="tel"
+                  class="form-control"
+                  name="manualPhone"
+                  [(ngModel)]="manualPhone"
+                  placeholder="0712345678"
+                  required />
+              </div>
+              <div class="mb-3">
+                <label for="manualRoleSelect" class="form-label fw-semibold">Role</label>
+                <select
+                  id="manualRoleSelect"
+                  class="form-select"
+                  name="manualRole"
+                  [(ngModel)]="manualRole">
+                  <option value="MEMBER">MEMBER</option>
+                  <option value="TREASURER">TREASURER</option>
+                  <option value="SECRETARY">SECRETARY</option>
+                  <option value="CHAIR">CHAIR</option>
+                </select>
+              </div>
+              @if (manualRole === 'CHAIR' || manualRole === 'SECRETARY') {
+                <div class="form-check form-switch mb-3">
+                  <input
+                    id="manualAsstSwitch"
+                    class="form-check-input"
+                    type="checkbox"
+                    name="manualAssistant"
+                    [(ngModel)]="manualAssistant" />
+                  <label for="manualAsstSwitch" class="form-check-label small">
+                    Assign as Assistant {{ manualRole }}
+                  </label>
+                </div>
+              }
+              <button type="submit" class="btn btn-primary w-100" [disabled]="saving()">
+                Add Member
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    }
+
     @if (showInviteModal()) {
       <div
         class="modal-overlay"
@@ -147,7 +262,7 @@ import type { GroupRole, InviteRecord, MemberRecord } from '../../shared/models/
         aria-labelledby="inviteMemberTitle">
         <div class="card shadow-lg border-0" style="max-width: 440px; width: 100%">
           <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
-            <h2 id="inviteMemberTitle" class="h6 fw-bold mb-0">Invite Chama Member</h2>
+            <h2 id="inviteMemberTitle" class="h6 fw-bold mb-0">Generate Member Invite Code</h2>
             <button
               type="button"
               class="btn-close"
@@ -205,7 +320,7 @@ import type { GroupRole, InviteRecord, MemberRecord } from '../../shared/models/
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background-color: rgb(15 23 42 / 55%);
+      background-color: rgb(17 19 24 / 55%);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -222,11 +337,17 @@ export class MembersPage {
   protected readonly members = signal<MemberRecord[]>([]);
   protected readonly invites = signal<InviteRecord[]>([]);
   protected readonly showInviteModal = signal(false);
+  protected readonly showManualModal = signal(false);
   protected readonly saving = signal(false);
 
   protected inviteName = '';
   protected invitePhone = '';
   protected inviteRole: GroupRole = 'MEMBER';
+
+  protected manualName = '';
+  protected manualPhone = '';
+  protected manualRole: GroupRole = 'MEMBER';
+  protected manualAssistant = false;
 
   constructor() {
     effect(() => {
@@ -237,16 +358,48 @@ export class MembersPage {
     });
   }
 
-  protected async changeRole(member: MemberRecord, role: GroupRole): Promise<void> {
+  protected async changeRole(
+    member: MemberRecord,
+    role: GroupRole,
+    isAssistant: boolean
+  ): Promise<void> {
     const groupId = this.auth.activeGroupId();
-    if (!groupId || role === member.role) return;
+    if (!groupId) return;
     try {
-      await this.api.updateMemberRole(groupId, member.id, role);
-      this.toasts.show(`Updated ${member.user.fullName} to ${role}`);
+      const validAsst = (role === 'CHAIR' || role === 'SECRETARY') && isAssistant;
+      await this.api.updateMemberRole(groupId, member.id, role, validAsst);
+      this.toasts.show(
+        `Updated ${member.user.fullName} to ${validAsst ? 'Assistant ' + role : role}`
+      );
       await this.loadAll(groupId);
     } catch {
       this.toasts.show('Could not update role (at least one Chair must remain)', 'danger');
       await this.loadAll(groupId);
+    }
+  }
+
+  protected async submitManualMember(): Promise<void> {
+    const groupId = this.auth.activeGroupId();
+    if (!groupId || !this.manualName.trim() || !this.manualPhone.trim()) return;
+    this.saving.set(true);
+    try {
+      const validAsst =
+        (this.manualRole === 'CHAIR' || this.manualRole === 'SECRETARY') && this.manualAssistant;
+      await this.api.manualAddMember(groupId, {
+        fullName: this.manualName.trim(),
+        phone: this.manualPhone.trim(),
+        role: this.manualRole,
+        isAssistant: validAsst,
+      });
+      this.showManualModal.set(false);
+      this.manualName = '';
+      this.manualPhone = '';
+      this.toasts.show('Member pre-onboarded by phone!');
+      await this.loadAll(groupId);
+    } catch {
+      this.toasts.show('Failed to pre-onboard member — check phone format', 'danger');
+    } finally {
+      this.saving.set(false);
     }
   }
 

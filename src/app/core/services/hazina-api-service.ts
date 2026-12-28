@@ -4,7 +4,9 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import type {
   ContributionRecord,
+  ContributionRuleRecord,
   DashboardOverview,
+  GroupDetailsResponse,
   GroupRole,
   GroupSummary,
   InviteRecord,
@@ -13,6 +15,7 @@ import type {
   MemberRecord,
   MemberStatementReport,
   PaymentTransactionRecord,
+  RuleFrequency,
   TrialBalanceReport,
 } from '../../shared/models/api.models';
 
@@ -25,17 +28,128 @@ export class HazinaApiService {
     return firstValueFrom(this.http.get<GroupSummary[]>(`${this.base}/groups`));
   }
 
+  getGroupDetails(groupId: string): Promise<GroupDetailsResponse> {
+    return firstValueFrom(this.http.get<GroupDetailsResponse>(`${this.base}/groups/${groupId}`));
+  }
+
   createGroup(payload: {
     name: string;
     description?: string;
-    contributionAmount: string;
-    welfareAmount: string;
-  }): Promise<unknown> {
-    return firstValueFrom(this.http.post(`${this.base}/groups`, payload));
+    enableLoans?: boolean;
+    contributionAmount?: string;
+    welfareAmount?: string;
+    loanInterestRatePercent?: number;
+    loanInterestType?: 'FLAT' | 'REDUCING_BALANCE';
+    maxLoanMultiplier?: number;
+    maxLoanAmount?: string | null;
+    rules?: {
+      name: string;
+      amount: string;
+      frequency: RuleFrequency;
+      isMandatory: boolean;
+      isMerryGoRound: boolean;
+      specialOccasions?: { occasionTitle: string; periodLabel?: string }[];
+    }[];
+    initialMembers?: {
+      fullName: string;
+      phone: string;
+      role: GroupRole;
+      isAssistant: boolean;
+    }[];
+  }): Promise<GroupDetailsResponse> {
+    return firstValueFrom(this.http.post<GroupDetailsResponse>(`${this.base}/groups`, payload));
+  }
+
+  updateGroupSettings(
+    groupId: string,
+    payload: {
+      name?: string;
+      description?: string | null;
+      enableLoans?: boolean;
+      loanInterestRatePercent?: number;
+      loanInterestType?: 'FLAT' | 'REDUCING_BALANCE';
+      maxLoanMultiplier?: number;
+      maxLoanAmount?: string | null;
+    }
+  ): Promise<GroupDetailsResponse> {
+    return firstValueFrom(
+      this.http.patch<GroupDetailsResponse>(`${this.base}/groups/${groupId}/settings`, payload)
+    );
   }
 
   joinGroup(inviteCode: string): Promise<unknown> {
     return firstValueFrom(this.http.post(`${this.base}/groups/join`, { inviteCode }));
+  }
+
+  listRules(groupId: string): Promise<ContributionRuleRecord[]> {
+    return firstValueFrom(
+      this.http.get<ContributionRuleRecord[]>(`${this.base}/groups/${groupId}/rules`)
+    );
+  }
+
+  createRule(
+    groupId: string,
+    payload: {
+      name: string;
+      description?: string;
+      amount: string;
+      frequency: RuleFrequency;
+      isMandatory: boolean;
+      isMerryGoRound: boolean;
+      specialOccasions?: { occasionTitle: string; periodLabel?: string }[];
+    }
+  ): Promise<unknown> {
+    return firstValueFrom(this.http.post(`${this.base}/groups/${groupId}/rules`, payload));
+  }
+
+  updateRule(
+    groupId: string,
+    ruleId: string,
+    payload: {
+      name?: string;
+      amount?: string;
+      frequency?: RuleFrequency;
+      isMandatory?: boolean;
+      isOptInLocked?: boolean;
+    }
+  ): Promise<unknown> {
+    return firstValueFrom(
+      this.http.patch(`${this.base}/groups/${groupId}/rules/${ruleId}`, payload)
+    );
+  }
+
+  toggleRuleOptIn(groupId: string, ruleId: string, optIn: boolean): Promise<unknown> {
+    return firstValueFrom(
+      this.http.post(`${this.base}/groups/${groupId}/rules/${ruleId}/opt-in`, { optIn })
+    );
+  }
+
+  ballotShuffleRule(groupId: string, ruleId: string): Promise<unknown> {
+    return firstValueFrom(
+      this.http.post(`${this.base}/groups/${groupId}/rules/${ruleId}/ballot-shuffle`, {})
+    );
+  }
+
+  swapRuleSlots(
+    groupId: string,
+    ruleId: string,
+    slotAId: string,
+    slotBId: string
+  ): Promise<unknown> {
+    return firstValueFrom(
+      this.http.post(`${this.base}/groups/${groupId}/rules/${ruleId}/swap-slots`, {
+        slotAId,
+        slotBId,
+      })
+    );
+  }
+
+  disburseRuleSlot(groupId: string, ruleId: string, slotId: string): Promise<unknown> {
+    return firstValueFrom(
+      this.http.post(`${this.base}/groups/${groupId}/rules/${ruleId}/slots/${slotId}/payout`, {
+        idempotencyKey: crypto.randomUUID(),
+      })
+    );
   }
 
   getDashboard(groupId: string, periodMonth?: string): Promise<DashboardOverview> {
@@ -47,6 +161,13 @@ export class HazinaApiService {
 
   listMembers(groupId: string): Promise<MemberRecord[]> {
     return firstValueFrom(this.http.get<MemberRecord[]>(`${this.base}/groups/${groupId}/members`));
+  }
+
+  manualAddMember(
+    groupId: string,
+    payload: { fullName: string; phone: string; role: GroupRole; isAssistant: boolean }
+  ): Promise<unknown> {
+    return firstValueFrom(this.http.post(`${this.base}/groups/${groupId}/members/manual`, payload));
   }
 
   listInvites(groupId: string): Promise<InviteRecord[]> {
@@ -62,9 +183,17 @@ export class HazinaApiService {
     );
   }
 
-  updateMemberRole(groupId: string, membershipId: string, role: GroupRole): Promise<unknown> {
+  updateMemberRole(
+    groupId: string,
+    membershipId: string,
+    role: GroupRole,
+    isAssistant = false
+  ): Promise<unknown> {
     return firstValueFrom(
-      this.http.patch(`${this.base}/groups/${groupId}/members/${membershipId}/role`, { role })
+      this.http.patch(`${this.base}/groups/${groupId}/members/${membershipId}/role`, {
+        role,
+        isAssistant,
+      })
     );
   }
 
@@ -87,6 +216,7 @@ export class HazinaApiService {
     payload: {
       idempotencyKey: string;
       membershipId: string;
+      ruleId?: string;
       category: 'MONTHLY_DUES' | 'MERRY_GO_ROUND' | 'SPECIAL_FUND';
       amount: string;
       periodMonth: string;
@@ -112,6 +242,7 @@ export class HazinaApiService {
       phone?: string;
       amount: string;
       purpose: 'CONTRIBUTION' | 'LOAN_REPAYMENT';
+      ruleId?: string;
       contributionCategory?: 'MONTHLY_DUES' | 'MERRY_GO_ROUND' | 'SPECIAL_FUND';
       periodMonth?: string;
       targetLoanId?: string;

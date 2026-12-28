@@ -15,214 +15,229 @@ import type { LoanRecord } from '../../shared/models/api.models';
       <div>
         <h1 class="h3 fw-bold mb-1">Loans, Disbursements &amp; Schedules</h1>
         <p class="text-muted small mb-0">
-          Review credit applications, disburse from pool liquidity, and track waterfall repayments
+          Chairman approves credit applications; Treasurer disburses liquidity and posts repayments
           &amp; fines.
         </p>
       </div>
 
-      <button type="button" class="btn btn-primary btn-sm" (click)="showRequestModal.set(true)">
-        <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Request Loan
-      </button>
-    </div>
-
-    <div class="d-flex flex-wrap gap-2 mb-3">
-      @for (st of statuses; track st) {
-        <button
-          type="button"
-          class="btn btn-sm"
-          [class.btn-dark]="statusFilter() === st"
-          [class.btn-outline-secondary]="statusFilter() !== st"
-          (click)="setFilter(st)">
-          {{ st }}
+      @if (auth.enableLoans()) {
+        <button type="button" class="btn btn-primary btn-sm" (click)="showRequestModal.set(true)">
+          <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Request Loan
         </button>
       }
     </div>
 
-    <div class="row g-3">
-      <div [class.col-lg-7]="selectedLoan()" [class.col-12]="!selectedLoan()">
-        <div class="card border-0 shadow-sm">
-          <div class="card-body p-0">
-            <div class="table-responsive">
-              <table class="table table-hover align-middle mb-0 small">
-                <thead class="table-light">
-                  <tr>
-                    <th class="ps-3">Borrower &amp; Purpose</th>
-                    <th>Status</th>
-                    <th class="text-end">Principal</th>
-                    <th class="text-end">Outstanding</th>
-                    <th class="text-end pe-3">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (loan of loans(); track loan.id) {
-                    <tr [class.table-active]="selectedLoan()?.id === loan.id">
-                      <td class="ps-3">
-                        <div class="fw-semibold">{{ loan.borrower.user.fullName }}</div>
-                        <div class="text-muted">{{ loan.purpose }} ({{ loan.termMonths }}m)</div>
-                      </td>
-                      <td>
-                        <span
-                          class="badge"
-                          [class.text-bg-warning]="loan.status === 'PENDING'"
-                          [class.text-bg-info]="loan.status === 'APPROVED'"
-                          [class.text-bg-primary]="loan.status === 'ACTIVE'"
-                          [class.text-bg-success]="loan.status === 'REPAID'"
-                          [class.text-bg-danger]="loan.status === 'REJECTED'">
-                          {{ loan.status }}
-                        </span>
-                      </td>
-                      <td class="text-end">
-                        <app-money-display [amount]="loan.principalAmount" />
-                      </td>
-                      <td class="text-end fw-bold">
-                        <app-money-display [amount]="loan.outstandingBalance" />
-                      </td>
-                      <td class="text-end pe-3">
-                        <div class="d-inline-flex gap-1">
-                          <button
-                            type="button"
-                            class="btn btn-sm btn-outline-secondary"
-                            (click)="selectedLoan.set(loan)">
-                            Schedule
-                          </button>
-
-                          @if (auth.canManageFinances() && loan.status === 'PENDING') {
-                            <button
-                              type="button"
-                              class="btn btn-sm btn-success"
-                              (click)="approveLoan(loan)">
-                              Approve
-                            </button>
-                            <button
-                              type="button"
-                              class="btn btn-sm btn-outline-danger"
-                              (click)="rejectLoan(loan)">
-                              Reject
-                            </button>
-                          }
-
-                          @if (auth.canManageFinances() && loan.status === 'APPROVED') {
-                            <button
-                              type="button"
-                              class="btn btn-sm btn-primary"
-                              (click)="disburse(loan)">
-                              Disburse
-                            </button>
-                          }
-                        </div>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+    @if (!auth.enableLoans()) {
+      <div class="alert alert-secondary">
+        Loans are disabled for this Chama. The Chairman can enable loans anytime under
+        <strong>Chama Setup &amp; Rules</strong>.
+      </div>
+    } @else {
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        @for (st of statuses; track st) {
+          <button
+            type="button"
+            class="btn btn-sm"
+            [class.btn-dark]="statusFilter() === st"
+            [class.btn-outline-secondary]="statusFilter() !== st"
+            (click)="setFilter(st)">
+            {{ st }}
+          </button>
+        }
       </div>
 
-      @if (selectedLoan(); as sel) {
-        <div class="col-lg-5">
+      <div class="row g-3">
+        <div [class.col-lg-7]="selectedLoan()" [class.col-12]="!selectedLoan()">
           <div class="card border-0 shadow-sm">
-            <div
-              class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-              <div>
-                <h2 class="h6 fw-bold mb-0">{{ sel.borrower.user.fullName }} — Loan Detail</h2>
-                <small class="text-muted"
-                  >{{ sel.interestRatePercent }}% {{ sel.interestType }}</small
-                >
-              </div>
-              <button
-                type="button"
-                class="btn-close"
-                aria-label="Close loan details"
-                (click)="selectedLoan.set(null)"></button>
-            </div>
-            <div class="card-body">
-              <div class="row g-2 mb-3 small">
-                <div class="col-6">
-                  <div class="p-2 bg-light rounded">
-                    <div class="text-muted">Total Payable</div>
-                    <div class="fw-bold">
-                      <app-money-display [amount]="sel.totalPayableAmount" />
-                    </div>
-                  </div>
-                </div>
-                <div class="col-6">
-                  <div class="p-2 bg-light rounded">
-                    <div class="text-muted">Paid / Fines Accrued</div>
-                    <div class="fw-bold">
-                      <app-money-display [amount]="sel.amountPaid" /> ·
-                      <span class="text-danger">
-                        <app-money-display [amount]="sel.finesAccrued" />
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              @if (auth.canManageFinances() && sel.status === 'ACTIVE') {
-                <div class="d-flex gap-2 mb-3">
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-success flex-grow-1"
-                    (click)="openRepayModal(sel)">
-                    Record Repayment
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-outline-warning"
-                    (click)="openFineModal(sel)">
-                    Assess Fine
-                  </button>
-                </div>
-              }
-
-              <h3 class="h6 fw-bold small text-uppercase text-muted">Amortization Schedule</h3>
-              <div class="table-responsive mb-3">
-                <table class="table table-sm mb-0 small">
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
                   <thead class="table-light">
                     <tr>
-                      <th>#</th>
-                      <th>Due</th>
+                      <th class="ps-3">Borrower &amp; Purpose</th>
+                      <th>Status</th>
                       <th class="text-end">Principal</th>
-                      <th class="text-end">Interest</th>
-                      <th class="text-end">Total</th>
+                      <th class="text-end">Outstanding</th>
+                      <th class="text-end pe-3">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    @for (inst of sel.schedule; track inst.installmentNumber) {
-                      <tr>
-                        <td>{{ inst.installmentNumber }}</td>
-                        <td>{{ inst.dueDate }}</td>
-                        <td class="text-end"><app-money-display [amount]="inst.principalDue" /></td>
-                        <td class="text-end"><app-money-display [amount]="inst.interestDue" /></td>
-                        <td class="text-end fw-semibold">
-                          <app-money-display [amount]="inst.totalDue" />
+                    @for (loan of loans(); track loan.id) {
+                      <tr [class.table-active]="selectedLoan()?.id === loan.id">
+                        <td class="ps-3">
+                          <div class="fw-semibold">{{ loan.borrower.user.fullName }}</div>
+                          <div class="text-muted">{{ loan.purpose }} ({{ loan.termMonths }}m)</div>
+                        </td>
+                        <td>
+                          <span
+                            class="badge"
+                            [class.text-bg-warning]="loan.status === 'PENDING'"
+                            [class.text-bg-info]="loan.status === 'APPROVED'"
+                            [class.text-bg-primary]="loan.status === 'ACTIVE'"
+                            [class.text-bg-success]="loan.status === 'REPAID'"
+                            [class.text-bg-danger]="loan.status === 'REJECTED'">
+                            {{ loan.status }}
+                          </span>
+                        </td>
+                        <td class="text-end">
+                          <app-money-display [amount]="loan.principalAmount" />
+                        </td>
+                        <td class="text-end fw-bold">
+                          <app-money-display [amount]="loan.outstandingBalance" />
+                        </td>
+                        <td class="text-end pe-3">
+                          <div class="d-inline-flex gap-1">
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-outline-secondary"
+                              (click)="selectedLoan.set(loan)">
+                              Schedule
+                            </button>
+
+                            @if (auth.isChair() && loan.status === 'PENDING') {
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-success"
+                                (click)="approveLoan(loan)">
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-outline-danger"
+                                (click)="rejectLoan(loan)">
+                                Reject
+                              </button>
+                            }
+
+                            @if (auth.isTreasurer() && loan.status === 'APPROVED') {
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-primary"
+                                (click)="disburse(loan)">
+                                Disburse
+                              </button>
+                            }
+                          </div>
                         </td>
                       </tr>
                     }
                   </tbody>
                 </table>
               </div>
-
-              @if (sel.repayments.length > 0) {
-                <h3 class="h6 fw-bold small text-uppercase text-muted">Posted Repayments</h3>
-                <ul class="list-group list-group-flush small">
-                  @for (rep of sel.repayments; track rep.id) {
-                    <li class="list-group-item px-0 d-flex justify-content-between">
-                      <span> {{ rep.paidAt | date: 'shortDate' }} ({{ rep.paymentMethod }}) </span>
-                      <span class="fw-semibold">
-                        <app-money-display [amount]="rep.amount" />
-                      </span>
-                    </li>
-                  }
-                </ul>
-              }
             </div>
           </div>
         </div>
-      }
-    </div>
+
+        @if (selectedLoan(); as sel) {
+          <div class="col-lg-5">
+            <div class="card border-0 shadow-sm">
+              <div
+                class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <div>
+                  <h2 class="h6 fw-bold mb-0">{{ sel.borrower.user.fullName }} — Loan Detail</h2>
+                  <small class="text-muted"
+                    >{{ sel.interestRatePercent }}% {{ sel.interestType }}</small
+                  >
+                </div>
+                <button
+                  type="button"
+                  class="btn-close"
+                  aria-label="Close loan details"
+                  (click)="selectedLoan.set(null)"></button>
+              </div>
+              <div class="card-body">
+                <div class="row g-2 mb-3 small">
+                  <div class="col-6">
+                    <div class="p-2 bg-light rounded">
+                      <div class="text-muted">Total Payable</div>
+                      <div class="fw-bold">
+                        <app-money-display [amount]="sel.totalPayableAmount" />
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-6">
+                    <div class="p-2 bg-light rounded">
+                      <div class="text-muted">Paid / Fines Accrued</div>
+                      <div class="fw-bold">
+                        <app-money-display [amount]="sel.amountPaid" /> ·
+                        <span class="text-danger">
+                          <app-money-display [amount]="sel.finesAccrued" />
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                @if (auth.isTreasurer() && sel.status === 'ACTIVE') {
+                  <div class="d-flex gap-2 mb-3">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-success flex-grow-1"
+                      (click)="openRepayModal(sel)">
+                      Record Repayment
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-warning"
+                      (click)="openFineModal(sel)">
+                      Assess Fine
+                    </button>
+                  </div>
+                }
+
+                <h3 class="h6 fw-bold small text-uppercase text-muted">Amortization Schedule</h3>
+                <div class="table-responsive mb-3">
+                  <table class="table table-sm mb-0 small">
+                    <thead class="table-light">
+                      <tr>
+                        <th>#</th>
+                        <th>Due</th>
+                        <th class="text-end">Principal</th>
+                        <th class="text-end">Interest</th>
+                        <th class="text-end">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (inst of sel.schedule; track inst.installmentNumber) {
+                        <tr>
+                          <td>{{ inst.installmentNumber }}</td>
+                          <td>{{ inst.dueDate }}</td>
+                          <td class="text-end">
+                            <app-money-display [amount]="inst.principalDue" />
+                          </td>
+                          <td class="text-end">
+                            <app-money-display [amount]="inst.interestDue" />
+                          </td>
+                          <td class="text-end fw-semibold">
+                            <app-money-display [amount]="inst.totalDue" />
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+
+                @if (sel.repayments.length > 0) {
+                  <h3 class="h6 fw-bold small text-uppercase text-muted">Posted Repayments</h3>
+                  <ul class="list-group list-group-flush small">
+                    @for (rep of sel.repayments; track rep.id) {
+                      <li class="list-group-item px-0 d-flex justify-content-between">
+                        <span>
+                          {{ rep.paidAt | date: 'shortDate' }} ({{ rep.paymentMethod }})
+                        </span>
+                        <span class="fw-semibold">
+                          <app-money-display [amount]="rep.amount" />
+                        </span>
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    }
 
     @if (showRequestModal()) {
       <div class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="reqLoanTitle">
@@ -370,7 +385,7 @@ import type { LoanRecord } from '../../shared/models/api.models';
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background-color: rgb(15 23 42 / 55%);
+      background-color: rgb(17 19 24 / 55%);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -408,7 +423,7 @@ export class LoansPage {
     effect(() => {
       const groupId = this.auth.activeGroupId();
       const st = this.statusFilter();
-      if (groupId) {
+      if (groupId && this.auth.enableLoans()) {
         void this.loadLoans(groupId, st);
       }
     });
@@ -431,7 +446,7 @@ export class LoansPage {
       });
       this.showRequestModal.set(false);
       this.reqPurpose = '';
-      this.toasts.show('Loan request submitted for Chair/Treasurer approval');
+      this.toasts.show('Loan request submitted for Chair approval');
       await this.loadLoans(groupId, this.statusFilter());
     } catch {
       this.toasts.show('Loan request declined — check borrowing limit or active loans', 'danger');
