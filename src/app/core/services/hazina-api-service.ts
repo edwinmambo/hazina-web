@@ -52,6 +52,9 @@ export class HazinaApiService {
       customIntervalUnit?: CustomIntervalUnit | null;
       isMandatory: boolean;
       isMerryGoRound: boolean;
+      dueDayOfMonth?: number | null;
+      gracePeriodDays?: number;
+      lateFineAmount?: string;
       specialOccasions?: { occasionTitle: string; periodLabel?: string }[];
     }[];
     initialMembers?: {
@@ -103,6 +106,9 @@ export class HazinaApiService {
       customIntervalUnit?: CustomIntervalUnit | null;
       isMandatory: boolean;
       isMerryGoRound: boolean;
+      dueDayOfMonth?: number | null;
+      gracePeriodDays?: number;
+      lateFineAmount?: string;
       specialOccasions?: { occasionTitle: string; periodLabel?: string }[];
     }
   ): Promise<unknown> {
@@ -118,6 +124,9 @@ export class HazinaApiService {
       frequency?: RuleFrequency;
       isMandatory?: boolean;
       isOptInLocked?: boolean;
+      dueDayOfMonth?: number | null;
+      gracePeriodDays?: number;
+      lateFineAmount?: string;
     }
   ): Promise<unknown> {
     return firstValueFrom(
@@ -125,9 +134,54 @@ export class HazinaApiService {
     );
   }
 
-  toggleRuleOptIn(groupId: string, ruleId: string, optIn: boolean): Promise<unknown> {
+  toggleRuleOptIn(
+    groupId: string,
+    ruleId: string,
+    optIn: boolean,
+    handsCount = 1
+  ): Promise<unknown> {
     return firstValueFrom(
-      this.http.post(`${this.base}/groups/${groupId}/rules/${ruleId}/opt-in`, { optIn })
+      this.http.post(`${this.base}/groups/${groupId}/rules/${ruleId}/opt-in`, {
+        optIn,
+        handsCount,
+      })
+    );
+  }
+
+  setMemberHands(
+    groupId: string,
+    ruleId: string,
+    membershipId: string,
+    handsCount: number
+  ): Promise<unknown> {
+    return firstValueFrom(
+      this.http.post(`${this.base}/groups/${groupId}/rules/${ruleId}/hands`, {
+        membershipId,
+        handsCount,
+      })
+    );
+  }
+
+  midCycleJoinRule(
+    groupId: string,
+    ruleId: string,
+    payload: { membershipId: string; handsCount: number; catchUpAmount?: string }
+  ): Promise<unknown> {
+    return firstValueFrom(
+      this.http.post(`${this.base}/groups/${groupId}/rules/${ruleId}/mid-cycle-join`, payload)
+    );
+  }
+
+  applyRuleLateFines(
+    groupId: string,
+    ruleId: string,
+    forceBeforeGrace = true
+  ): Promise<{ assessedCount: number; skippedAlreadyFinedCount: number }> {
+    return firstValueFrom(
+      this.http.post<{ assessedCount: number; skippedAlreadyFinedCount: number }>(
+        `${this.base}/groups/${groupId}/rules/${ruleId}/apply-late-fines`,
+        { forceBeforeGrace }
+      )
     );
   }
 

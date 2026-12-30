@@ -96,8 +96,13 @@ export interface RulePeerContribution {
   isAssistant: boolean;
   isMe: boolean;
   isParticipating: boolean;
+  handsCount?: number;
+  joinedMidCycle?: boolean;
+  catchUpAmount?: string;
+  periodExpected?: string;
   periodPaid: string;
   totalPaid: string;
+  isOverdue?: boolean;
   status: 'PAID' | 'PARTIAL' | 'PENDING' | 'NOT_OPTED_IN';
 }
 
@@ -127,9 +132,17 @@ export interface ContributionRuleRecord {
   isMandatory: boolean;
   isMerryGoRound: boolean;
   isOptInLocked: boolean;
+  dueDayOfMonth?: number | null;
+  gracePeriodDays?: number;
+  lateFineAmount?: string;
+  isPastGracePeriod?: boolean;
   currentPeriod: string;
+  whatsappSummary?: string;
   myStanding: {
     isParticipating: boolean;
+    handsCount?: number;
+    catchUpAmount?: string;
+    periodExpected?: string;
     periodContributed: string;
     totalContributed: string;
     periodRemaining: string;
@@ -137,6 +150,8 @@ export interface ContributionRuleRecord {
   };
   potSummary: {
     participantCount: number;
+    totalHands?: number;
+    paidHandsCount?: number;
     totalActiveMembers: number;
     expectedPerRound: string;
     currentPeriodCollected: string;

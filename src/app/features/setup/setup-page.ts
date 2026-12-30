@@ -20,6 +20,9 @@ interface DraftRule {
   frequencyLabel: string;
   customIntervalCount: number | null;
   customIntervalUnit: CustomIntervalUnit | null;
+  dueDayOfMonth: number | null;
+  gracePeriodDays: number;
+  lateFineAmount: string;
   isMandatory: boolean;
   isMerryGoRound: boolean;
   specialOccasions: { occasionTitle: string }[];
@@ -36,501 +39,572 @@ interface DraftMember {
   selector: 'app-setup-page',
   imports: [FormsModule, MoneyDisplay],
   template: `
-    <div class="mx-auto" style="max-width: 760px">
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div>
-          <h1 class="h3 fw-bold mb-1">
-            {{ isCreateMode() ? 'Set Up Your Chama' : 'Chama Rules &amp; Settings' }}
-          </h1>
+    @if (auth.memberships().length > 0 && !auth.isChair()) {
+      <div class="card setup-card mx-auto my-5" style="max-width: 560px">
+        <div class="card-body p-4 text-center">
+          <h1 class="h5 fw-bold mb-2">Chairman Access Only</h1>
           <p class="text-muted small mb-0">
-            {{
-              isCreateMode()
-                ? 'Define your own group name, contribution schedule, optional loan terms, and member roles.'
-                : 'Update rules, contribution schedules, loans toggle, or member roles on demand.'
-            }}
+            Non-chair accounts cannot create or edit a Chama. Contact your Chama Chairman to update
+            group rules or settings.
           </p>
         </div>
+      </div>
+    } @else {
+      <div class="mx-auto" style="max-width: 760px">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+          <div>
+            <h1 class="h3 fw-bold mb-1">
+              {{ isCreateMode() ? 'Set Up Your Chama' : 'Chama Rules &amp; Settings' }}
+            </h1>
+            <p class="text-muted small mb-0">
+              {{
+                isCreateMode()
+                  ? 'Define your own group name, contribution schedule, optional loan terms, and member roles.'
+                  : 'Update rules, contribution schedules, loans toggle, or member roles on demand.'
+              }}
+            </p>
+          </div>
 
-        <div class="btn-group" role="group" aria-label="Setup mode switch">
-          <button
-            type="button"
-            class="btn btn-sm rounded-pill me-1"
-            [class.btn-primary]="isCreateMode()"
-            [class.btn-outline-primary]="!isCreateMode()"
-            (click)="setMode('new')">
-            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Create New Chama
-          </button>
-          @if (auth.activeGroupId() && auth.isChair()) {
+          <div class="btn-group" role="group" aria-label="Setup mode switch">
             <button
               type="button"
-              class="btn btn-sm rounded-pill"
-              [class.btn-primary]="!isCreateMode()"
-              [class.btn-outline-primary]="isCreateMode()"
-              (click)="setMode('edit')">
-              <i class="bi bi-sliders2 me-1" aria-hidden="true"></i>Edit Active Chama
+              class="btn btn-sm rounded-pill me-1"
+              [class.btn-primary]="isCreateMode()"
+              [class.btn-outline-primary]="!isCreateMode()"
+              (click)="setMode('new')">
+              <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Create New Chama
             </button>
-          }
-        </div>
-      </div>
-
-      <!-- 1. Chama Identity -->
-      <div class="card setup-card mb-3">
-        <div class="card-body p-4">
-          <h2 class="h6 fw-bold mb-3">1. Chama Identity</h2>
-          <div class="row g-3">
-            <div class="col-md-6">
-              <label for="setupChamaName" class="form-label small fw-semibold">Chama Name</label>
-              <input
-                id="setupChamaName"
-                type="text"
-                class="form-control"
-                name="chamaName"
-                [(ngModel)]="chamaName"
-                placeholder="Enter your Chama or group name"
-                required />
-            </div>
-            <div class="col-md-6">
-              <label for="setupChamaDesc" class="form-label small fw-semibold">
-                About / Motto / Slang <span class="text-muted fw-normal">(optional)</span>
-              </label>
-              <input
-                id="setupChamaDesc"
-                type="text"
-                class="form-control"
-                name="chamaDesc"
-                [(ngModel)]="chamaDescription"
-                placeholder="Short explanation, motto, or purpose" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2. Contributions & Unlimited Schedule -->
-      <div class="card setup-card mb-3">
-        <div class="card-body p-4">
-          <h2 class="h6 fw-bold mb-1">2. Contributions &amp; Schedule</h2>
-          <p class="text-muted small mb-3">
-            Define your own contribution terms below, or pick a generic starter idea to customize.
-          </p>
-
-          <!-- Generic Optional Starter Suggestions -->
-          <div class="d-flex flex-wrap gap-2 mb-3">
-            @for (tpl of genericTemplates; track tpl.label) {
+            @if (auth.activeGroupId() && auth.isChair()) {
               <button
                 type="button"
-                class="btn btn-sm btn-outline-secondary rounded-pill"
-                (click)="applySuggestion(tpl.label, tpl.isMgr, tpl.isMand)">
-                + {{ tpl.label }}
+                class="btn btn-sm rounded-pill"
+                [class.btn-primary]="!isCreateMode()"
+                [class.btn-outline-primary]="isCreateMode()"
+                (click)="setMode('edit')">
+                <i class="bi bi-sliders2 me-1" aria-hidden="true"></i>Edit Active Chama
               </button>
             }
           </div>
-
-          <!-- Saved / Added Rules List -->
-          @if (isCreateMode() && draftRules().length > 0) {
-            <div class="d-flex flex-column gap-2 mb-3">
-              @for (r of draftRules(); track $index) {
-                <div
-                  class="soft-tile px-3 py-2 d-flex justify-content-between align-items-center small">
-                  <div>
-                    <div class="fw-bold">{{ r.name }}</div>
-                    <div class="text-muted">
-                      KES {{ r.amount }} · {{ r.frequencyLabel }} ·
-                      {{ r.isMandatory ? 'Mandatory' : 'Optional Opt-In' }}
-                      @if (r.isMerryGoRound) {
-                        · <span class="fw-semibold text-primary">Merry-Go-Round</span>
-                      }
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-link text-danger p-0"
-                    [attr.aria-label]="'Remove ' + r.name"
-                    (click)="removeDraftRule($index)">
-                    Remove
-                  </button>
-                </div>
-              }
-            </div>
-          } @else if (!isCreateMode() && liveRules().length > 0) {
-            <div class="d-flex flex-column gap-2 mb-3">
-              @for (rule of liveRules(); track rule.id) {
-                <div
-                  class="soft-tile px-3 py-2 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
-                  <div>
-                    <div class="fw-bold">
-                      {{ rule.name }}
-                      <span class="badge text-bg-light border ms-1">
-                        {{ rule.frequencyLabel ?? rule.frequency }}
-                      </span>
-                      <span
-                        class="badge ms-1"
-                        [class.text-bg-primary]="rule.isMandatory"
-                        [class.text-bg-warning]="!rule.isMandatory">
-                        {{ rule.isMandatory ? 'Mandatory' : 'Optional Opt-In' }}
-                      </span>
-                    </div>
-                    <div class="text-muted">
-                      <app-money-display [amount]="rule.amount" /> per member ·
-                      {{ rule.potSummary.participantCount }} participating
-                    </div>
-                  </div>
-                  @if (!rule.isMandatory) {
-                    <div class="form-check form-switch mb-0">
-                      <input
-                        [id]="'lockOptIn-' + rule.id"
-                        class="form-check-input"
-                        type="checkbox"
-                        [checked]="rule.isOptInLocked"
-                        (change)="toggleRuleLock(rule)" />
-                      <label [for]="'lockOptIn-' + rule.id" class="form-check-label">
-                        Lock opt-in
-                      </label>
-                    </div>
-                  }
-                </div>
-              }
-            </div>
-          }
-
-          <!-- Inline Contribution Definition -->
-          <div class="row g-2 mb-3">
-            <div class="col-sm-7">
-              <label for="inlineRuleName" class="form-label small fw-semibold">
-                Contribution Name
-              </label>
-              <input
-                id="inlineRuleName"
-                type="text"
-                class="form-control"
-                name="ruleName"
-                [(ngModel)]="ruleName"
-                placeholder="e.g. Monthly Shares or Emergency Fund" />
-            </div>
-            <div class="col-sm-5">
-              <label for="inlineRuleAmt" class="form-label small fw-semibold">Amount (KES)</label>
-              <input
-                id="inlineRuleAmt"
-                type="text"
-                class="form-control"
-                name="ruleAmountText"
-                [(ngModel)]="ruleAmountText"
-                placeholder="e.g. 1000" />
-            </div>
-          </div>
-
-          <div class="mb-3">
-            <div class="form-label small fw-semibold mb-2">Period cadence</div>
-            <div class="d-flex flex-wrap gap-2">
-              @for (cad of cadenceOptions; track cad.code) {
-                <button
-                  type="button"
-                  class="btn btn-sm rounded-pill"
-                  [class.btn-primary]="ruleFrequency === cad.code"
-                  [class.btn-outline-secondary]="ruleFrequency !== cad.code"
-                  (click)="ruleFrequency = cad.code">
-                  {{ cad.label }}
-                </button>
-              }
-            </div>
-          </div>
-
-          @if (ruleFrequency === 'CUSTOM') {
-            <div class="soft-tile p-3 mb-3">
-              <div class="row g-2">
-                <div class="col-4 col-sm-3">
-                  <label for="customCountInput" class="form-label small fw-semibold">Count</label>
-                  <input
-                    id="customCountInput"
-                    type="number"
-                    min="1"
-                    max="365"
-                    class="form-control form-control-sm"
-                    name="customCount"
-                    [(ngModel)]="customCount" />
-                </div>
-                <div class="col-8 col-sm-5">
-                  <label for="customUnitSelect" class="form-label small fw-semibold">Pattern</label>
-                  <select
-                    id="customUnitSelect"
-                    class="form-select form-select-sm"
-                    name="customUnit"
-                    [(ngModel)]="customUnit">
-                    <option value="DAYS">Every N Days</option>
-                    <option value="WEEKS">Every N Weeks</option>
-                    <option value="MONTHS">Every N Months</option>
-                    <option value="YEARS">Every N Years</option>
-                    <option value="TIMES_PER_WEEK">Times per Week</option>
-                    <option value="TIMES_PER_MONTH">Times per Month</option>
-                    <option value="TIMES_PER_YEAR">Times per Year</option>
-                  </select>
-                </div>
-                <div class="col-12 col-sm-4">
-                  <label for="customLabelInput" class="form-label small fw-semibold">
-                    Custom Label (optional)
-                  </label>
-                  <input
-                    id="customLabelInput"
-                    type="text"
-                    class="form-control form-control-sm"
-                    name="customLabelText"
-                    [(ngModel)]="customLabelText"
-                    placeholder="e.g. Every Market Friday" />
-                </div>
-              </div>
-            </div>
-          }
-
-          <div class="mb-3 pt-2 border-top">
-            <div class="form-label small fw-semibold mb-2">Participation rule</div>
-            <div class="row g-2">
-              <div class="col-6">
-                <button
-                  type="button"
-                  class="btn btn-sm rounded-pill w-100"
-                  [class.btn-primary]="ruleMandatory"
-                  [class.btn-outline-secondary]="!ruleMandatory"
-                  (click)="ruleMandatory = true">
-                  Mandatory
-                </button>
-              </div>
-              <div class="col-6">
-                <button
-                  type="button"
-                  class="btn btn-sm rounded-pill w-100"
-                  [class.btn-primary]="!ruleMandatory"
-                  [class.btn-outline-secondary]="ruleMandatory"
-                  (click)="ruleMandatory = false">
-                  Optional Opt-In
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div class="form-check form-switch mb-0">
-              <input
-                id="ruleMgrSwitch"
-                class="form-check-input"
-                type="checkbox"
-                name="ruleMerryGoRound"
-                [(ngModel)]="ruleMerryGoRound" />
-              <label for="ruleMgrSwitch" class="form-check-label small fw-semibold">
-                Rotational Merry-Go-Round payout
-              </label>
-            </div>
-
-            <button
-              type="button"
-              class="btn btn-sm btn-outline-primary rounded-pill"
-              [disabled]="saving()"
-              (click)="commitInlineRule()">
-              <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
-              {{
-                isCreateMode() ? 'Add &amp; Define Another Contribution' : 'Save New Contribution'
-              }}
-            </button>
-          </div>
-
-          @if (ruleMerryGoRound) {
-            <div class="mt-2">
-              <label for="ruleOccasionsField" class="form-label small text-muted mb-1">
-                Special Occasion turns (comma-separated, optional)
-              </label>
-              <input
-                id="ruleOccasionsField"
-                type="text"
-                class="form-control form-control-sm"
-                name="ruleOccasionsText"
-                [(ngModel)]="ruleOccasionsText"
-                placeholder="e.g. Annual Gathering, Welfare Drive" />
-            </div>
-          }
         </div>
-      </div>
 
-      <!-- 3. Offer Loans (Progressive Disclosure) -->
-      <div class="card setup-card mb-3">
-        <div class="card-body p-4">
-          <div class="d-flex justify-content-between align-items-center">
-            <div>
-              <h2 class="h6 fw-bold mb-0">3. Offer Loans</h2>
-              <small class="text-muted">Let members borrow from group savings.</small>
-            </div>
-            <div class="form-check form-switch fs-5 mb-0">
-              <input
-                id="setupEnableLoansSwitch"
-                class="form-check-input"
-                type="checkbox"
-                name="enableLoans"
-                [(ngModel)]="enableLoans" />
-              <label for="setupEnableLoansSwitch" class="visually-hidden">Offer Loans</label>
-            </div>
-          </div>
-
-          @if (enableLoans) {
-            <hr />
+        <!-- 1. Chama Identity -->
+        <div class="card setup-card mb-3">
+          <div class="card-body p-4">
+            <h2 class="h6 fw-bold mb-3">1. Chama Identity</h2>
             <div class="row g-3">
-              <div class="col-sm-6 col-md-3">
-                <label for="setupLoanInterest" class="form-label small fw-semibold">
-                  Interest Rate (%)
-                </label>
+              <div class="col-md-6">
+                <label for="setupChamaName" class="form-label small fw-semibold">Chama Name</label>
                 <input
-                  id="setupLoanInterest"
-                  type="number"
-                  class="form-control"
-                  name="loanInterest"
-                  [(ngModel)]="loanInterestRate" />
-              </div>
-              <div class="col-sm-6 col-md-3">
-                <label for="setupLoanCap" class="form-label small fw-semibold">
-                  Max Loan (KES)
-                </label>
-                <input
-                  id="setupLoanCap"
+                  id="setupChamaName"
                   type="text"
                   class="form-control"
-                  name="maxLoanAmountText"
-                  [(ngModel)]="maxLoanAmountText"
-                  placeholder="Optional cap" />
+                  name="chamaName"
+                  [(ngModel)]="chamaName"
+                  placeholder="Enter your Chama or group name"
+                  required />
               </div>
-              <div class="col-sm-6 col-md-3">
-                <label for="setupLoanType" class="form-label small fw-semibold">
-                  Interest Type
-                </label>
-                <select
-                  id="setupLoanType"
-                  class="form-select"
-                  name="loanInterestType"
-                  [(ngModel)]="loanInterestType">
-                  <option value="FLAT">Flat Rate</option>
-                  <option value="REDUCING_BALANCE">Reducing</option>
-                </select>
-              </div>
-              <div class="col-sm-6 col-md-3">
-                <label for="setupLoanMultiplier" class="form-label small fw-semibold">
-                  Multiplier (x)
+              <div class="col-md-6">
+                <label for="setupChamaDesc" class="form-label small fw-semibold">
+                  About / Motto / Slang <span class="text-muted fw-normal">(optional)</span>
                 </label>
                 <input
-                  id="setupLoanMultiplier"
-                  type="number"
+                  id="setupChamaDesc"
+                  type="text"
                   class="form-control"
-                  name="maxLoanMultiplier"
-                  [(ngModel)]="maxLoanMultiplier" />
+                  name="chamaDesc"
+                  [(ngModel)]="chamaDescription"
+                  placeholder="Short explanation, motto, or purpose" />
               </div>
             </div>
-          }
-        </div>
-      </div>
-
-      <!-- 4. Members & Segregated Roles + Invite Link -->
-      <div class="card setup-card mb-4">
-        <div class="card-body p-4">
-          <h2 class="h6 fw-bold mb-1">4. Members &amp; Roles</h2>
-          <p class="text-muted small mb-3">
-            Add Kenyan phone numbers now or invite later; accounts auto-link on sign-up.
-          </p>
-
-          <div class="row g-2 mb-3">
-            <div class="col-sm-4">
-              <label for="inlineMemName" class="visually-hidden">Member Name</label>
-              <input
-                id="inlineMemName"
-                type="text"
-                class="form-control"
-                name="memFullName"
-                [(ngModel)]="memFullName"
-                placeholder="Name (optional)" />
-            </div>
-            <div class="col-sm-4">
-              <label for="inlineMemPhone" class="visually-hidden">Kenyan Phone</label>
-              <input
-                id="inlineMemPhone"
-                type="tel"
-                class="form-control"
-                name="memPhone"
-                [(ngModel)]="memPhone"
-                placeholder="+254 7XX XXX XXX" />
-            </div>
-            <div class="col-sm-4 d-flex gap-2">
-              <label for="inlineMemRole" class="visually-hidden">Role</label>
-              <select
-                id="inlineMemRole"
-                class="form-select"
-                name="memRoleOption"
-                [(ngModel)]="memRoleOption">
-                <option value="Member">Member</option>
-                <option value="Chair">Chair</option>
-                <option value="Assistant Chair">Assistant Chair</option>
-                <option value="Treasurer">Treasurer</option>
-                <option value="Secretary">Secretary</option>
-                <option value="Assistant Secretary">Assistant Secretary</option>
-              </select>
-              <button
-                type="button"
-                class="btn btn-outline-secondary rounded-pill px-3"
-                [disabled]="saving()"
-                (click)="commitInlineMember()">
-                Add
-              </button>
-            </div>
           </div>
+        </div>
 
-          @if (isCreateMode() && draftMembers().length > 0) {
-            <div class="d-flex flex-wrap gap-2 mb-3 pt-2 border-top">
-              @for (m of draftMembers(); track $index) {
-                <span class="badge rounded-pill text-bg-light border px-3 py-2">
-                  {{ m.fullName }} · {{ m.isAssistant ? 'Asst ' + m.role : m.role }}
+        <!-- 2. Contributions & Unlimited Schedule -->
+        <div class="card setup-card mb-3">
+          <div class="card-body p-4">
+            <h2 class="h6 fw-bold mb-1">2. Contributions &amp; Schedule</h2>
+            <p class="text-muted small mb-3">
+              Define your own contribution terms below, or pick a generic starter idea to customize.
+            </p>
+
+            <!-- Generic Optional Starter Suggestions -->
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              @for (tpl of genericTemplates; track tpl.label) {
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-secondary rounded-pill"
+                  (click)="applySuggestion(tpl.label, tpl.isMgr, tpl.isMand)">
+                  + {{ tpl.label }}
+                </button>
+              }
+            </div>
+
+            <!-- Saved / Added Rules List -->
+            @if (isCreateMode() && draftRules().length > 0) {
+              <div class="d-flex flex-column gap-2 mb-3">
+                @for (r of draftRules(); track $index) {
+                  <div
+                    class="soft-tile px-3 py-2 d-flex justify-content-between align-items-center small">
+                    <div>
+                      <div class="fw-bold">{{ r.name }}</div>
+                      <div class="text-muted">
+                        KES {{ r.amount }} · {{ r.frequencyLabel }} ·
+                        {{ r.isMandatory ? 'Mandatory' : 'Optional Opt-In' }}
+                        @if (r.isMerryGoRound) {
+                          · <span class="fw-semibold text-primary">Merry-Go-Round</span>
+                        }
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-link text-danger p-0"
+                      [attr.aria-label]="'Remove ' + r.name"
+                      (click)="removeDraftRule($index)">
+                      Remove
+                    </button>
+                  </div>
+                }
+              </div>
+            } @else if (!isCreateMode() && liveRules().length > 0) {
+              <div class="d-flex flex-column gap-2 mb-3">
+                @for (rule of liveRules(); track rule.id) {
+                  <div
+                    class="soft-tile px-3 py-2 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                    <div>
+                      <div class="fw-bold">
+                        {{ rule.name }}
+                        <span class="badge text-bg-light border ms-1">
+                          {{ rule.frequencyLabel ?? rule.frequency }}
+                        </span>
+                        <span
+                          class="badge ms-1"
+                          [class.text-bg-primary]="rule.isMandatory"
+                          [class.text-bg-warning]="!rule.isMandatory">
+                          {{ rule.isMandatory ? 'Mandatory' : 'Optional Opt-In' }}
+                        </span>
+                      </div>
+                      <div class="text-muted">
+                        <app-money-display [amount]="rule.amount" /> per member ·
+                        {{ rule.potSummary.participantCount }} participating
+                      </div>
+                    </div>
+                    @if (!rule.isMandatory) {
+                      <div class="form-check form-switch mb-0">
+                        <input
+                          [id]="'lockOptIn-' + rule.id"
+                          class="form-check-input"
+                          type="checkbox"
+                          [checked]="rule.isOptInLocked"
+                          (change)="toggleRuleLock(rule)" />
+                        <label [for]="'lockOptIn-' + rule.id" class="form-check-label">
+                          Lock opt-in
+                        </label>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- Inline Contribution Definition -->
+            <div class="row g-2 mb-3">
+              <div class="col-sm-7">
+                <label for="inlineRuleName" class="form-label small fw-semibold">
+                  Contribution Name
+                </label>
+                <input
+                  id="inlineRuleName"
+                  type="text"
+                  class="form-control"
+                  name="ruleName"
+                  [(ngModel)]="ruleName"
+                  placeholder="e.g. Monthly Shares or Emergency Fund" />
+              </div>
+              <div class="col-sm-5">
+                <label for="inlineRuleAmt" class="form-label small fw-semibold">Amount (KES)</label>
+                <input
+                  id="inlineRuleAmt"
+                  type="text"
+                  class="form-control"
+                  name="ruleAmountText"
+                  [(ngModel)]="ruleAmountText"
+                  placeholder="e.g. 1000" />
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <div class="form-label small fw-semibold mb-2">Period cadence</div>
+              <div class="d-flex flex-wrap gap-2">
+                @for (cad of cadenceOptions; track cad.code) {
                   <button
                     type="button"
-                    class="btn-close ms-2"
-                    style="font-size: 0.6rem"
-                    [attr.aria-label]="'Remove ' + m.fullName"
-                    (click)="removeDraftMember($index)"></button>
-                </span>
-              }
-            </div>
-          } @else if (!isCreateMode() && liveMembers().length > 0) {
-            <div class="d-flex flex-wrap gap-2 mb-3 pt-2 border-top">
-              @for (m of liveMembers(); track m.id) {
-                <span class="badge rounded-pill text-bg-light border px-3 py-2">
-                  {{ m.user.fullName }} ·
-                  {{ m.roleLabel ?? (m.isAssistant ? 'Asst ' + m.role : m.role) }}
-                </span>
-              }
-            </div>
-          }
-
-          <div class="soft-tile p-3 d-flex justify-content-between align-items-center gap-2">
-            <div>
-              <div class="small text-muted">Invite Link</div>
-              <div class="fw-bold text-primary small">
-                @if (!isCreateMode() && inviteCode()) {
-                  hazina.app/join/{{ inviteCode() }}
-                } @else {
-                  Generated automatically when you save
+                    class="btn btn-sm rounded-pill"
+                    [class.btn-primary]="ruleFrequency === cad.code"
+                    [class.btn-outline-secondary]="ruleFrequency !== cad.code"
+                    (click)="ruleFrequency = cad.code">
+                    {{ cad.label }}
+                  </button>
                 }
               </div>
             </div>
-            @if (!isCreateMode() && inviteCode()) {
+
+            @if (ruleFrequency === 'CUSTOM') {
+              <div class="soft-tile p-3 mb-3">
+                <div class="row g-2">
+                  <div class="col-4 col-sm-3">
+                    <label for="customCountInput" class="form-label small fw-semibold">Count</label>
+                    <input
+                      id="customCountInput"
+                      type="number"
+                      min="1"
+                      max="365"
+                      class="form-control form-control-sm"
+                      name="customCount"
+                      [(ngModel)]="customCount" />
+                  </div>
+                  <div class="col-8 col-sm-5">
+                    <label for="customUnitSelect" class="form-label small fw-semibold"
+                      >Pattern</label
+                    >
+                    <select
+                      id="customUnitSelect"
+                      class="form-select form-select-sm"
+                      name="customUnit"
+                      [(ngModel)]="customUnit">
+                      <option value="DAYS">Every N Days</option>
+                      <option value="WEEKS">Every N Weeks</option>
+                      <option value="MONTHS">Every N Months</option>
+                      <option value="YEARS">Every N Years</option>
+                      <option value="TIMES_PER_WEEK">Times per Week</option>
+                      <option value="TIMES_PER_MONTH">Times per Month</option>
+                      <option value="TIMES_PER_YEAR">Times per Year</option>
+                    </select>
+                  </div>
+                  <div class="col-12 col-sm-4">
+                    <label for="customLabelInput" class="form-label small fw-semibold">
+                      Custom Label (optional)
+                    </label>
+                    <input
+                      id="customLabelInput"
+                      type="text"
+                      class="form-control form-control-sm"
+                      name="customLabelText"
+                      [(ngModel)]="customLabelText"
+                      placeholder="e.g. Every Market Friday" />
+                  </div>
+                </div>
+              </div>
+            }
+
+            <div class="mb-3 pt-2 border-top">
+              <div class="form-label small fw-semibold mb-2">Participation rule</div>
+              <div class="row g-2">
+                <div class="col-6">
+                  <button
+                    type="button"
+                    class="btn btn-sm rounded-pill w-100"
+                    [class.btn-primary]="ruleMandatory"
+                    [class.btn-outline-secondary]="!ruleMandatory"
+                    (click)="ruleMandatory = true">
+                    Mandatory
+                  </button>
+                </div>
+                <div class="col-6">
+                  <button
+                    type="button"
+                    class="btn btn-sm rounded-pill w-100"
+                    [class.btn-primary]="!ruleMandatory"
+                    [class.btn-outline-secondary]="ruleMandatory"
+                    (click)="ruleMandatory = false">
+                    Optional Opt-In
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div class="form-check form-switch mb-0">
+                <input
+                  id="ruleMgrSwitch"
+                  class="form-check-input"
+                  type="checkbox"
+                  name="ruleMerryGoRound"
+                  [(ngModel)]="ruleMerryGoRound" />
+                <label for="ruleMgrSwitch" class="form-check-label small fw-semibold">
+                  Rotational Merry-Go-Round payout
+                </label>
+              </div>
+
               <button
                 type="button"
-                class="btn btn-sm btn-outline-secondary rounded-pill"
-                (click)="copyInviteLink()">
-                <i class="bi bi-clipboard me-1" aria-hidden="true"></i>Share
+                class="btn btn-sm btn-outline-primary rounded-pill"
+                [disabled]="saving()"
+                (click)="commitInlineRule()">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
+                {{
+                  isCreateMode() ? 'Add &amp; Define Another Contribution' : 'Save New Contribution'
+                }}
               </button>
+            </div>
+
+            @if (ruleMerryGoRound) {
+              <div class="mt-2">
+                <label for="ruleOccasionsField" class="form-label small text-muted mb-1">
+                  Special Occasion turns (comma-separated, optional)
+                </label>
+                <input
+                  id="ruleOccasionsField"
+                  type="text"
+                  class="form-control form-control-sm"
+                  name="ruleOccasionsText"
+                  [(ngModel)]="ruleOccasionsText"
+                  placeholder="e.g. Annual Gathering, Welfare Drive" />
+              </div>
+            }
+
+            <div class="mt-3 pt-2 border-top">
+              <div class="form-check form-switch mb-2">
+                <input
+                  id="ruleGraceFineSwitch"
+                  class="form-check-input"
+                  type="checkbox"
+                  name="ruleHasGraceFine"
+                  [(ngModel)]="ruleHasGraceFine" />
+                <label for="ruleGraceFineSwitch" class="form-check-label small fw-semibold">
+                  Grace period &amp; automatic late fine (optional)
+                </label>
+              </div>
+
+              @if (ruleHasGraceFine) {
+                <div class="row g-2">
+                  <div class="col-4">
+                    <label for="ruleDueDayInput" class="form-label small text-muted mb-1">
+                      Due Day (1-31)
+                    </label>
+                    <input
+                      id="ruleDueDayInput"
+                      type="number"
+                      min="1"
+                      max="31"
+                      class="form-control form-control-sm"
+                      name="ruleDueDay"
+                      [(ngModel)]="ruleDueDay" />
+                  </div>
+                  <div class="col-4">
+                    <label for="ruleGraceDaysInput" class="form-label small text-muted mb-1">
+                      Grace Days
+                    </label>
+                    <input
+                      id="ruleGraceDaysInput"
+                      type="number"
+                      min="0"
+                      max="60"
+                      class="form-control form-control-sm"
+                      name="ruleGraceDays"
+                      [(ngModel)]="ruleGraceDays" />
+                  </div>
+                  <div class="col-4">
+                    <label for="ruleLateFineInput" class="form-label small text-muted mb-1">
+                      Late Fine (KES)
+                    </label>
+                    <input
+                      id="ruleLateFineInput"
+                      type="text"
+                      class="form-control form-control-sm"
+                      name="ruleLateFineText"
+                      [(ngModel)]="ruleLateFineText"
+                      placeholder="e.g. 200" />
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Offer Loans (Progressive Disclosure) -->
+        <div class="card setup-card mb-3">
+          <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <h2 class="h6 fw-bold mb-0">3. Offer Loans</h2>
+                <small class="text-muted">Let members borrow from group savings.</small>
+              </div>
+              <div class="form-check form-switch fs-5 mb-0">
+                <input
+                  id="setupEnableLoansSwitch"
+                  class="form-check-input"
+                  type="checkbox"
+                  name="enableLoans"
+                  [(ngModel)]="enableLoans" />
+                <label for="setupEnableLoansSwitch" class="visually-hidden">Offer Loans</label>
+              </div>
+            </div>
+
+            @if (enableLoans) {
+              <hr />
+              <div class="row g-3">
+                <div class="col-sm-6 col-md-3">
+                  <label for="setupLoanInterest" class="form-label small fw-semibold">
+                    Interest Rate (%)
+                  </label>
+                  <input
+                    id="setupLoanInterest"
+                    type="number"
+                    class="form-control"
+                    name="loanInterest"
+                    [(ngModel)]="loanInterestRate" />
+                </div>
+                <div class="col-sm-6 col-md-3">
+                  <label for="setupLoanCap" class="form-label small fw-semibold">
+                    Max Loan (KES)
+                  </label>
+                  <input
+                    id="setupLoanCap"
+                    type="text"
+                    class="form-control"
+                    name="maxLoanAmountText"
+                    [(ngModel)]="maxLoanAmountText"
+                    placeholder="Optional cap" />
+                </div>
+                <div class="col-sm-6 col-md-3">
+                  <label for="setupLoanType" class="form-label small fw-semibold">
+                    Interest Type
+                  </label>
+                  <select
+                    id="setupLoanType"
+                    class="form-select"
+                    name="loanInterestType"
+                    [(ngModel)]="loanInterestType">
+                    <option value="FLAT">Flat Rate</option>
+                    <option value="REDUCING_BALANCE">Reducing</option>
+                  </select>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                  <label for="setupLoanMultiplier" class="form-label small fw-semibold">
+                    Multiplier (x)
+                  </label>
+                  <input
+                    id="setupLoanMultiplier"
+                    type="number"
+                    class="form-control"
+                    name="maxLoanMultiplier"
+                    [(ngModel)]="maxLoanMultiplier" />
+                </div>
+              </div>
             }
           </div>
         </div>
-      </div>
 
-      <button
-        type="button"
-        class="btn btn-primary w-100 rounded-pill py-3 fw-bold mb-5"
-        [disabled]="saving()"
-        (click)="saveChama()">
-        {{ saving() ? 'Saving Chama...' : 'Save Chama Setup' }}
-      </button>
-    </div>
+        <!-- 4. Members & Segregated Roles + Invite Link -->
+        <div class="card setup-card mb-4">
+          <div class="card-body p-4">
+            <h2 class="h6 fw-bold mb-1">4. Members &amp; Roles</h2>
+            <p class="text-muted small mb-3">
+              Add Kenyan phone numbers now or invite later; accounts auto-link on sign-up.
+            </p>
+
+            <div class="row g-2 mb-3">
+              <div class="col-sm-4">
+                <label for="inlineMemName" class="visually-hidden">Member Name</label>
+                <input
+                  id="inlineMemName"
+                  type="text"
+                  class="form-control"
+                  name="memFullName"
+                  [(ngModel)]="memFullName"
+                  placeholder="Name (optional)" />
+              </div>
+              <div class="col-sm-4">
+                <label for="inlineMemPhone" class="visually-hidden">Kenyan Phone</label>
+                <input
+                  id="inlineMemPhone"
+                  type="tel"
+                  class="form-control"
+                  name="memPhone"
+                  [(ngModel)]="memPhone"
+                  placeholder="+254 7XX XXX XXX" />
+              </div>
+              <div class="col-sm-4 d-flex gap-2">
+                <label for="inlineMemRole" class="visually-hidden">Role</label>
+                <select
+                  id="inlineMemRole"
+                  class="form-select"
+                  name="memRoleOption"
+                  [(ngModel)]="memRoleOption">
+                  <option value="Member">Member</option>
+                  <option value="Chair">Chair</option>
+                  <option value="Assistant Chair">Assistant Chair</option>
+                  <option value="Treasurer">Treasurer</option>
+                  <option value="Secretary">Secretary</option>
+                  <option value="Assistant Secretary">Assistant Secretary</option>
+                </select>
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary rounded-pill px-3"
+                  [disabled]="saving()"
+                  (click)="commitInlineMember()">
+                  Add
+                </button>
+              </div>
+            </div>
+
+            @if (isCreateMode() && draftMembers().length > 0) {
+              <div class="d-flex flex-wrap gap-2 mb-3 pt-2 border-top">
+                @for (m of draftMembers(); track $index) {
+                  <span class="badge rounded-pill text-bg-light border px-3 py-2">
+                    {{ m.fullName }} · {{ m.isAssistant ? 'Asst ' + m.role : m.role }}
+                    <button
+                      type="button"
+                      class="btn-close ms-2"
+                      style="font-size: 0.6rem"
+                      [attr.aria-label]="'Remove ' + m.fullName"
+                      (click)="removeDraftMember($index)"></button>
+                  </span>
+                }
+              </div>
+            } @else if (!isCreateMode() && liveMembers().length > 0) {
+              <div class="d-flex flex-wrap gap-2 mb-3 pt-2 border-top">
+                @for (m of liveMembers(); track m.id) {
+                  <span class="badge rounded-pill text-bg-light border px-3 py-2">
+                    {{ m.user.fullName }} ·
+                    {{ m.roleLabel ?? (m.isAssistant ? 'Asst ' + m.role : m.role) }}
+                  </span>
+                }
+              </div>
+            }
+
+            <div class="soft-tile p-3 d-flex justify-content-between align-items-center gap-2">
+              <div>
+                <div class="small text-muted">Invite Link</div>
+                <div class="fw-bold text-primary small">
+                  @if (!isCreateMode() && inviteCode()) {
+                    hazina.app/join/{{ inviteCode() }}
+                  } @else {
+                    Generated automatically when you save
+                  }
+                </div>
+              </div>
+              @if (!isCreateMode() && inviteCode()) {
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-secondary rounded-pill"
+                  (click)="copyInviteLink()">
+                  <i class="bi bi-clipboard me-1" aria-hidden="true"></i>Share
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-primary w-100 rounded-pill py-3 fw-bold mb-5"
+          [disabled]="saving()"
+          (click)="saveChama()">
+          {{ saving() ? 'Saving Chama...' : 'Save Chama Setup' }}
+        </button>
+      </div>
+    }
   `,
   styles: `
     .setup-card {
@@ -590,6 +664,10 @@ export class SetupPage {
   protected ruleMandatory = true;
   protected ruleMerryGoRound = false;
   protected ruleOccasionsText = '';
+  protected ruleHasGraceFine = false;
+  protected ruleDueDay = 5;
+  protected ruleGraceDays = 3;
+  protected ruleLateFineText = '';
 
   protected memFullName = '';
   protected memPhone = '';
@@ -712,6 +790,11 @@ export class SetupPage {
       customIntervalCount:
         this.ruleFrequency === 'CUSTOM' ? Math.max(1, Number(this.customCount) || 1) : null,
       customIntervalUnit: this.ruleFrequency === 'CUSTOM' ? this.customUnit : null,
+      dueDayOfMonth: this.ruleHasGraceFine
+        ? Math.min(31, Math.max(1, Number(this.ruleDueDay) || 5))
+        : null,
+      gracePeriodDays: this.ruleHasGraceFine ? Math.max(0, Number(this.ruleGraceDays) || 0) : 0,
+      lateFineAmount: this.ruleHasGraceFine ? this.sanitizeMoney(this.ruleLateFineText) : '0.00',
       isMandatory: this.ruleMandatory,
       isMerryGoRound: this.ruleMerryGoRound,
       specialOccasions: occasions,
@@ -742,6 +825,9 @@ export class SetupPage {
         frequencyLabel: draft.frequencyLabel,
         customIntervalCount: draft.customIntervalCount,
         customIntervalUnit: draft.customIntervalUnit,
+        dueDayOfMonth: draft.dueDayOfMonth,
+        gracePeriodDays: draft.gracePeriodDays,
+        lateFineAmount: draft.lateFineAmount,
         isMandatory: draft.isMandatory,
         isMerryGoRound: draft.isMerryGoRound,
         ...(draft.specialOccasions.length > 0 ? { specialOccasions: draft.specialOccasions } : {}),
@@ -761,6 +847,8 @@ export class SetupPage {
     this.ruleAmountText = '';
     this.customLabelText = '';
     this.ruleOccasionsText = '';
+    this.ruleLateFineText = '';
+    this.ruleHasGraceFine = false;
   }
 
   private parseRoleOption(opt: string): { role: GroupRole; isAssistant: boolean } {
@@ -890,6 +978,9 @@ export class SetupPage {
                   frequencyLabel: r.frequencyLabel,
                   customIntervalCount: r.customIntervalCount,
                   customIntervalUnit: r.customIntervalUnit,
+                  dueDayOfMonth: r.dueDayOfMonth,
+                  gracePeriodDays: r.gracePeriodDays,
+                  lateFineAmount: r.lateFineAmount,
                   isMandatory: r.isMandatory,
                   isMerryGoRound: r.isMerryGoRound,
                   ...(r.specialOccasions.length > 0
@@ -920,6 +1011,9 @@ export class SetupPage {
             frequencyLabel: pendingRule.frequencyLabel,
             customIntervalCount: pendingRule.customIntervalCount,
             customIntervalUnit: pendingRule.customIntervalUnit,
+            dueDayOfMonth: pendingRule.dueDayOfMonth,
+            gracePeriodDays: pendingRule.gracePeriodDays,
+            lateFineAmount: pendingRule.lateFineAmount,
             isMandatory: pendingRule.isMandatory,
             isMerryGoRound: pendingRule.isMerryGoRound,
             ...(pendingRule.specialOccasions.length > 0

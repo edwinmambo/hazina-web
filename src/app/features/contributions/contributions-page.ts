@@ -111,15 +111,53 @@ import type {
                     @if (rule.isMerryGoRound) {
                       <span class="badge text-bg-secondary">Merry-Go-Round</span>
                     }
+                    @if (rule.dueDayOfMonth) {
+                      <span class="badge text-bg-warning">
+                        Due day {{ rule.dueDayOfMonth }}
+                        @if (rule.gracePeriodDays) {
+                          (+{{ rule.gracePeriodDays }}d grace)
+                        }
+                      </span>
+                    }
                   </div>
                   <div class="text-muted small">
-                    Target: <app-money-display [amount]="rule.amount" /> per member ·
-                    {{ rule.potSummary.participantCount }}/{{ rule.potSummary.totalActiveMembers }}
-                    members participating
+                    Target: <app-money-display [amount]="rule.amount" /> per hand ·
+                    {{ rule.potSummary.participantCount }}/{{
+                      rule.potSummary.totalActiveMembers
+                    }}
+                    members ({{ rule.potSummary.totalHands ?? rule.potSummary.participantCount }}
+                    hands)
                   </div>
                 </div>
 
                 <div class="d-flex flex-wrap align-items-center gap-2">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    (click)="copyWhatsappSummary(rule)">
+                    <i class="bi bi-whatsapp me-1" aria-hidden="true"></i>Copy WhatsApp
+                  </button>
+                  @if (
+                    (auth.isChair() || auth.isTreasurer()) &&
+                    rule.lateFineAmount &&
+                    rule.lateFineAmount !== '0.00'
+                  ) {
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-warning"
+                      [disabled]="busy()"
+                      (click)="applyLateFines(rule)">
+                      Apply Fines (<app-money-display [amount]="rule.lateFineAmount" />)
+                    </button>
+                  }
+                  @if (auth.isChair()) {
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-primary"
+                      (click)="openHandsModal(rule)">
+                      Hands / Mid-Cycle
+                    </button>
+                  }
                   @if (!rule.isMandatory && !rule.isOptInLocked) {
                     <button
                       type="button"
@@ -184,6 +222,19 @@ import type {
                           {{ peer.fullName }}
                           @if (peer.isMe) {
                             <span class="badge text-bg-primary ms-1">You</span>
+                          }
+                          @if ((peer.handsCount ?? 1) > 1) {
+                            <span class="badge text-bg-dark ms-1"
+                              >{{ peer.handsCount }}x Hands</span
+                            >
+                          }
+                          @if (peer.joinedMidCycle) {
+                            <span class="badge text-bg-info ms-1">
+                              Mid-Cycle
+                              @if (peer.catchUpAmount && peer.catchUpAmount !== '0.00') {
+                                (+<app-money-display [amount]="peer.catchUpAmount" />)
+                              }
+                            </span>
                           }
                         </td>
                         <td>{{ peer.isAssistant ? 'Assistant ' + peer.role : peer.role }}</td>
@@ -614,6 +665,87 @@ import type {
         </div>
       </div>
     }
+
+    @if (handsModalRule(); as targetRule) {
+      <div
+        class="modal-backdrop-custom"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="handsModalTitle">
+        <div class="card shadow-lg border-0" style="width: 100%; max-width: 460px">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+            <h2 id="handsModalTitle" class="h5 mb-0 fw-bold">
+              Manage Hands &amp; Mid-Cycle · {{ targetRule.name }}
+            </h2>
+            <button
+              type="button"
+              class="btn-close"
+              aria-label="Close modal"
+              (click)="handsModalRule.set(null)"></button>
+          </div>
+          <div class="card-body p-4">
+            <form (ngSubmit)="submitHandsModal()">
+              <div class="mb-3">
+                <label for="handsMemberSelect" class="form-label fw-semibold">Select Member</label>
+                <select
+                  id="handsMemberSelect"
+                  class="form-select"
+                  name="handsMembershipId"
+                  [(ngModel)]="handsMembershipId">
+                  @for (p of targetRule.memberContributions; track p.membershipId) {
+                    <option [ngValue]="p.membershipId">
+                      {{ p.fullName }} ({{ p.handsCount ?? 1 }}x hand · {{ p.status }})
+                    </option>
+                  }
+                </select>
+              </div>
+              <div class="mb-3">
+                <label for="handsCountInput" class="form-label fw-semibold">
+                  Number of Hands / Slots (1–10)
+                </label>
+                <input
+                  id="handsCountInput"
+                  type="number"
+                  min="1"
+                  max="10"
+                  class="form-control"
+                  name="handsCountValue"
+                  [(ngModel)]="handsCountValue"
+                  required />
+              </div>
+              <div class="form-check form-switch mb-3">
+                <input
+                  id="midCycleJoinSwitch"
+                  class="form-check-input"
+                  type="checkbox"
+                  name="handsIsMidCycle"
+                  [(ngModel)]="handsIsMidCycle" />
+                <label for="midCycleJoinSwitch" class="form-check-label small fw-semibold">
+                  Admit as mid-cycle joiner (auto-computes catch-up from paid rounds)
+                </label>
+              </div>
+              @if (handsIsMidCycle) {
+                <div class="mb-3">
+                  <label for="handsCatchUpInput" class="form-label small fw-semibold">
+                    Custom Catch-Up Balance (KES, optional)
+                  </label>
+                  <input
+                    id="handsCatchUpInput"
+                    type="text"
+                    class="form-control"
+                    name="handsCatchUpText"
+                    [(ngModel)]="handsCatchUpText"
+                    placeholder="Leave blank for automatic catch-up" />
+                </div>
+              }
+              <button type="submit" class="btn btn-primary w-100" [disabled]="busy()">
+                {{ handsIsMidCycle ? 'Admit Mid-Cycle' : 'Save Member Hands' }}
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    }
   `,
   styles: `
     .modal-overlay {
@@ -643,9 +775,15 @@ export class ContributionsPage {
 
   protected readonly showStkModal = signal(false);
   protected readonly showRecordModal = signal(false);
+  protected readonly handsModalRule = signal<ContributionRuleRecord | null>(null);
   protected readonly swapFirstSlotId = signal<string | null>(null);
   protected readonly swapRuleId = signal<string | null>(null);
   protected readonly busy = signal(false);
+
+  protected handsMembershipId = '';
+  protected handsCountValue = 1;
+  protected handsIsMidCycle = false;
+  protected handsCatchUpText = '';
 
   protected stkRuleId = '';
   protected stkAmount = 1000;
@@ -712,6 +850,75 @@ export class ContributionsPage {
       await this.loadData(groupId, this.filterMonth());
     } catch {
       this.toasts.show('Could not update opt-in standing', 'danger');
+    }
+  }
+
+  protected async copyWhatsappSummary(rule: ContributionRuleRecord): Promise<void> {
+    const text =
+      rule.whatsappSummary?.trim() ||
+      `*${rule.name}* (${rule.currentPeriod})\nPot: KES ${rule.potSummary.currentPeriodCollected} / KES ${rule.potSummary.expectedPerRound}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      this.toasts.show('WhatsApp pot summary copied to clipboard!');
+    } catch {
+      this.toasts.show(text, 'info');
+    }
+  }
+
+  protected async applyLateFines(rule: ContributionRuleRecord): Promise<void> {
+    const groupId = this.auth.activeGroupId();
+    if (!groupId) return;
+    this.busy.set(true);
+    try {
+      const res = await this.api.applyRuleLateFines(groupId, rule.id, true);
+      if (res.assessedCount > 0) {
+        this.toasts.show(`Posted late fines for ${res.assessedCount} unpaid member(s) to ledger!`);
+      } else if (res.skippedAlreadyFinedCount > 0) {
+        this.toasts.show('Overdue members were already fined for this period.', 'info');
+      } else {
+        this.toasts.show('No unpaid members to fine for this period!', 'info');
+      }
+      await this.loadData(groupId, this.filterMonth());
+    } catch {
+      this.toasts.show('Could not apply late fines', 'danger');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected openHandsModal(rule: ContributionRuleRecord): void {
+    const first = rule.memberContributions[0];
+    this.handsMembershipId = first?.membershipId ?? '';
+    this.handsCountValue = first?.handsCount ?? 1;
+    this.handsIsMidCycle = first?.status === 'NOT_OPTED_IN';
+    this.handsCatchUpText = '';
+    this.handsModalRule.set(rule);
+  }
+
+  protected async submitHandsModal(): Promise<void> {
+    const groupId = this.auth.activeGroupId();
+    const rule = this.handsModalRule();
+    if (!groupId || !rule || !this.handsMembershipId) return;
+    this.busy.set(true);
+    try {
+      const count = Math.min(10, Math.max(1, Number(this.handsCountValue) || 1));
+      if (this.handsIsMidCycle) {
+        await this.api.midCycleJoinRule(groupId, rule.id, {
+          membershipId: this.handsMembershipId,
+          handsCount: count,
+          ...(this.handsCatchUpText.trim() ? { catchUpAmount: this.handsCatchUpText.trim() } : {}),
+        });
+        this.toasts.show(`Member admitted mid-cycle (${count} hand(s))!`);
+      } else {
+        await this.api.setMemberHands(groupId, rule.id, this.handsMembershipId, count);
+        this.toasts.show(`Updated member to ${count} hand(s)!`);
+      }
+      this.handsModalRule.set(null);
+      await this.loadData(groupId, this.filterMonth());
+    } catch {
+      this.toasts.show('Could not update member hands', 'danger');
+    } finally {
+      this.busy.set(false);
     }
   }
 
