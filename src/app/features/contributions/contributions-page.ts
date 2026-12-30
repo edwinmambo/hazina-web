@@ -99,7 +99,9 @@ import type {
                 <div>
                   <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                     <h2 class="h5 fw-bold mb-0">{{ rule.name }}</h2>
-                    <span class="badge text-bg-light border">{{ rule.frequency }}</span>
+                    <span class="badge text-bg-light border">
+                      {{ rule.frequencyLabel ?? rule.frequency }}
+                    </span>
                     <span
                       class="badge"
                       [class.text-bg-primary]="rule.isMandatory"

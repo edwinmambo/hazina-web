@@ -121,25 +121,25 @@ interface DemoAccount {
   `,
   styles: `
     .auth-page {
-      background: radial-gradient(circle at top left, #e0e7ff 0%, #f6f5f0 58%, #ede9fe 100%);
+      background: radial-gradient(circle at top left, #fee9e4 0%, #fff8f6 58%, #f3ded9 100%);
     }
 
     .auth-shell {
       width: 100%;
       max-width: 920px;
-      border-radius: 1.25rem;
+      border-radius: 1.5rem;
     }
 
     .auth-hero {
-      background: linear-gradient(160deg, #111318 0%, #1e1b4b 55%, #4338ca 100%);
+      background: linear-gradient(160deg, #241916 0%, #5f1600 55%, #882c0d 100%);
     }
 
     .hero-logo {
       width: 38px;
       height: 38px;
       border-radius: 10px;
-      background-color: #818cf8;
-      color: #111318;
+      background-color: #ffb59f;
+      color: #5f1600;
     }
   `,
 })

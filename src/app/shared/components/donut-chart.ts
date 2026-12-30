@@ -7,7 +7,7 @@ export interface AllocationSliceInput {
   amount: string;
 }
 
-const PALETTE = ['#4338ca', '#d97706', '#7c3aed', '#0284c7'];
+const PALETTE = ['#882c0d', '#00516b', '#9a5b00', '#1b6b52'];
 
 @Component({
   selector: 'app-donut-chart',

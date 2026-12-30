@@ -1,5 +1,18 @@
 export type GroupRole = 'CHAIR' | 'TREASURER' | 'SECRETARY' | 'MEMBER';
-export type RuleFrequency = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' | 'ONE_OFF';
+export type RuleFrequency =
+  | 'DAILY'
+  | 'WEEKLY'
+  | 'BIWEEKLY'
+  | 'THRICE_MONTHLY'
+  | 'MONTHLY'
+  | 'QUARTERLY'
+  | 'SEMI_ANNUAL'
+  | 'YEARLY'
+  | 'AD_HOC'
+  | 'ONE_OFF'
+  | 'CUSTOM';
+export type CustomIntervalUnit =
+  'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS' | 'TIMES_PER_WEEK' | 'TIMES_PER_MONTH' | 'TIMES_PER_YEAR';
 
 export interface UserProfile {
   id: string;
@@ -108,6 +121,9 @@ export interface ContributionRuleRecord {
   description: string | null;
   amount: string;
   frequency: RuleFrequency;
+  frequencyLabel?: string;
+  customIntervalCount?: number | null;
+  customIntervalUnit?: CustomIntervalUnit | null;
   isMandatory: boolean;
   isMerryGoRound: boolean;
   isOptInLocked: boolean;

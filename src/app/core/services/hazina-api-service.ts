@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import type {
   ContributionRecord,
   ContributionRuleRecord,
+  CustomIntervalUnit,
   DashboardOverview,
   GroupDetailsResponse,
   GroupRole,
@@ -46,6 +47,9 @@ export class HazinaApiService {
       name: string;
       amount: string;
       frequency: RuleFrequency;
+      frequencyLabel?: string | null;
+      customIntervalCount?: number | null;
+      customIntervalUnit?: CustomIntervalUnit | null;
       isMandatory: boolean;
       isMerryGoRound: boolean;
       specialOccasions?: { occasionTitle: string; periodLabel?: string }[];
@@ -94,6 +98,9 @@ export class HazinaApiService {
       description?: string;
       amount: string;
       frequency: RuleFrequency;
+      frequencyLabel?: string | null;
+      customIntervalCount?: number | null;
+      customIntervalUnit?: CustomIntervalUnit | null;
       isMandatory: boolean;
       isMerryGoRound: boolean;
       specialOccasions?: { occasionTitle: string; periodLabel?: string }[];

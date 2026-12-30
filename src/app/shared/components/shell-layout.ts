@@ -65,15 +65,13 @@ import { ToastService } from '../../core/services/toast-service';
             <i class="bi bi-file-earmark-spreadsheet-fill" aria-hidden="true"></i>
             <span>Statements &amp; Reports</span>
           </a>
-          @if (auth.isChair()) {
-            <a
-              routerLink="/setup"
-              routerLinkActive="active"
-              class="nav-link text-white d-flex align-items-center gap-2">
-              <i class="bi bi-sliders2" aria-hidden="true"></i>
-              <span>Chama Setup &amp; Rules</span>
-            </a>
-          }
+          <a
+            routerLink="/setup"
+            routerLinkActive="active"
+            class="nav-link text-white d-flex align-items-center gap-2">
+            <i class="bi bi-sliders2" aria-hidden="true"></i>
+            <span>{{ auth.isChair() ? 'Chama Setup &amp; Rules' : 'Set Up New Chama' }}</span>
+          </a>
         </nav>
 
         <div class="mt-4 pt-3 border-top border-secondary small">
@@ -246,26 +244,26 @@ import { ToastService } from '../../core/services/toast-service';
     .hazina-sidebar {
       width: 256px;
       min-width: 256px;
-      background: linear-gradient(180deg, #111318 0%, #1e1b4b 100%);
+      background: linear-gradient(180deg, #241916 0%, #3a221b 100%);
     }
 
     .brand-badge {
       width: 36px;
       height: 36px;
       border-radius: 10px;
-      background-color: #818cf8;
-      color: #111318;
+      background-color: #ffb59f;
+      color: #5f1600;
     }
 
     .hazina-sidebar .nav-link {
-      border-radius: 10px;
-      padding: 0.55rem 0.75rem;
+      border-radius: 999px;
+      padding: 0.55rem 0.85rem;
       opacity: 0.86;
     }
 
     .hazina-sidebar .nav-link.active {
-      background-color: rgb(129 140 248 / 22%);
-      color: #c7d2fe !important;
+      background-color: rgb(255 181 159 / 22%);
+      color: #ffd7cc !important;
       font-weight: 600;
       opacity: 1;
     }

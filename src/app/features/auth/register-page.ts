@@ -103,7 +103,7 @@ import { AuthService } from '../../core/auth/auth-service';
   `,
   styles: `
     .auth-page {
-      background: radial-gradient(circle at top left, #e0e7ff 0%, #f6f5f0 58%, #ede9fe 100%);
+      background: radial-gradient(circle at top left, #fee9e4 0%, #fff8f6 58%, #f3ded9 100%);
     }
   `,
 })

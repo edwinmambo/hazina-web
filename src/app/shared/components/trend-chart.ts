@@ -54,7 +54,7 @@ export interface MonthlyTrendPoint {
               width="16"
               [attr.height]="bar.hContrib"
               rx="4"
-              fill="#4338ca">
+              fill="#882c0d">
               <title>{{ bar.month }} Contributions: KES {{ bar.contribRaw }}</title>
             </rect>
             <rect
@@ -63,7 +63,7 @@ export interface MonthlyTrendPoint {
               width="16"
               [attr.height]="bar.hRepay"
               rx="4"
-              fill="#7c3aed">
+              fill="#00516b">
               <title>{{ bar.month }} Repayments: KES {{ bar.repayRaw }}</title>
             </rect>
             <rect
@@ -108,11 +108,11 @@ export interface MonthlyTrendPoint {
     }
 
     .bg-indigo {
-      background-color: #4338ca;
+      background-color: #882c0d;
     }
 
     .bg-plum {
-      background-color: #7c3aed;
+      background-color: #00516b;
     }
 
     .bg-amber {
