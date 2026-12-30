@@ -6,7 +6,13 @@ import { AuthService } from '../../core/auth/auth-service';
 import { HazinaApiService } from '../../core/services/hazina-api-service';
 import { ToastService } from '../../core/services/toast-service';
 import { MoneyDisplay } from '../../shared/components/money-display';
-import type { GroupRole, InviteRecord, MemberRecord } from '../../shared/models/api.models';
+import type {
+  CustomRolePermission,
+  CustomRoleRecord,
+  GroupRole,
+  InviteRecord,
+  MemberRecord,
+} from '../../shared/models/api.models';
 
 @Component({
   selector: 'app-members-page',
@@ -23,6 +29,12 @@ import type { GroupRole, InviteRecord, MemberRecord } from '../../shared/models/
 
       <div class="d-flex flex-wrap gap-2">
         @if (auth.isChair()) {
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            (click)="showCustomRoleModal.set(true)">
+            <i class="bi bi-shield-plus me-1" aria-hidden="true"></i>New Custom Role
+          </button>
           <button type="button" class="btn btn-primary btn-sm" (click)="showManualModal.set(true)">
             <i class="bi bi-telephone-plus me-1" aria-hidden="true"></i>Pre-Onboard by Phone
           </button>
@@ -96,6 +108,19 @@ import type { GroupRole, InviteRecord, MemberRecord } from '../../shared/models/
                             </label>
                           </div>
                         }
+                        @if (customRoles().length > 0) {
+                          <select
+                            [id]="'customRoleSelect-' + m.id"
+                            class="form-select form-select-sm"
+                            style="width: 145px"
+                            [ngModel]="m.customRoleId ?? ''"
+                            (ngModelChange)="assignCustomRole(m, $event)">
+                            <option value="">No Custom Role</option>
+                            @for (cr of customRoles(); track cr.id) {
+                              <option [value]="cr.id">{{ cr.name }}</option>
+                            }
+                          </select>
+                        }
                       </div>
                     } @else {
                       <span class="badge text-bg-secondary">
@@ -140,6 +165,85 @@ import type { GroupRole, InviteRecord, MemberRecord } from '../../shared/models/
         </div>
       </div>
     </div>
+
+    @if (auth.isChair() && customRoles().length > 0) {
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h6 fw-bold mb-0">Custom Chama Roles ({{ customRoles().length }})</h2>
+        </div>
+        <div class="card-body">
+          <div class="d-flex flex-wrap gap-2">
+            @for (cr of customRoles(); track cr.id) {
+              <div class="border rounded-3 px-3 py-2 d-flex align-items-center gap-2 small">
+                <div>
+                  <div class="fw-bold">{{ cr.name }}</div>
+                  <div class="text-muted">{{ cr.permissions.join(' · ') }}</div>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-link text-danger p-0"
+                  (click)="deleteCustomRole(cr)">
+                  Delete
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (showCustomRoleModal()) {
+      <div
+        class="modal-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="customRoleModalTitle">
+        <div class="card shadow-lg border-0" style="max-width: 440px; width: 100%">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+            <h2 id="customRoleModalTitle" class="h6 fw-bold mb-0">Create Custom Role</h2>
+            <button
+              type="button"
+              class="btn-close"
+              aria-label="Close modal"
+              (click)="showCustomRoleModal.set(false)"></button>
+          </div>
+          <div class="card-body p-4">
+            <form (ngSubmit)="submitCustomRole()">
+              <div class="mb-3">
+                <label for="customRoleNameInput" class="form-label fw-semibold">Role Name</label>
+                <input
+                  id="customRoleNameInput"
+                  type="text"
+                  class="form-control"
+                  name="customRoleName"
+                  [(ngModel)]="customRoleName"
+                  placeholder="e.g. Group Leader"
+                  required />
+              </div>
+              <div class="mb-3">
+                <div class="form-label fw-semibold small">Permissions</div>
+                @for (perm of allPermissions; track perm.code) {
+                  <div class="form-check">
+                    <input
+                      [id]="'perm-' + perm.code"
+                      class="form-check-input"
+                      type="checkbox"
+                      [checked]="selectedPermissions.includes(perm.code)"
+                      (change)="togglePermission(perm.code)" />
+                    <label [for]="'perm-' + perm.code" class="form-check-label small">
+                      {{ perm.label }}
+                    </label>
+                  </div>
+                }
+              </div>
+              <button type="submit" class="btn btn-primary w-100" [disabled]="saving()">
+                Save Custom Role
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    }
 
     @if (auth.canInviteMembers() && invites().length > 0) {
       <div class="card border-0 shadow-sm">
@@ -346,10 +450,21 @@ export class MembersPage {
   private readonly toasts = inject(ToastService);
 
   protected readonly members = signal<MemberRecord[]>([]);
+  protected readonly customRoles = signal<CustomRoleRecord[]>([]);
   protected readonly invites = signal<InviteRecord[]>([]);
   protected readonly showInviteModal = signal(false);
   protected readonly showManualModal = signal(false);
+  protected readonly showCustomRoleModal = signal(false);
   protected readonly saving = signal(false);
+
+  protected customRoleName = '';
+  protected selectedPermissions: CustomRolePermission[] = ['MANAGE_FINANCES', 'RECORD_MEETINGS'];
+  protected readonly allPermissions: { code: CustomRolePermission; label: string }[] = [
+    { code: 'MANAGE_CHAMA', label: 'Manage Chama & Rules' },
+    { code: 'MANAGE_MEMBERS', label: 'Manage Members' },
+    { code: 'MANAGE_FINANCES', label: 'Treasurer / Finances' },
+    { code: 'RECORD_MEETINGS', label: 'Secretary / Meetings' },
+  ];
 
   protected inviteName = '';
   protected invitePhone = '';
@@ -454,9 +569,72 @@ export class MembersPage {
     }
   }
 
+  protected togglePermission(code: CustomRolePermission): void {
+    if (this.selectedPermissions.includes(code)) {
+      this.selectedPermissions = this.selectedPermissions.filter(p => p !== code);
+    } else {
+      this.selectedPermissions = [...this.selectedPermissions, code];
+    }
+  }
+
+  protected async submitCustomRole(): Promise<void> {
+    const groupId = this.auth.activeGroupId();
+    if (!groupId || !this.customRoleName.trim() || this.selectedPermissions.length === 0) return;
+    this.saving.set(true);
+    try {
+      await this.api.createCustomRole(groupId, {
+        name: this.customRoleName.trim(),
+        permissions: this.selectedPermissions,
+      });
+      this.showCustomRoleModal.set(false);
+      this.customRoleName = '';
+      this.toasts.show('Custom role created!');
+      await this.loadAll(groupId);
+    } catch {
+      this.toasts.show('Could not create custom role', 'danger');
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  protected async deleteCustomRole(cr: CustomRoleRecord): Promise<void> {
+    const groupId = this.auth.activeGroupId();
+    if (!groupId) return;
+    try {
+      await this.api.deleteCustomRole(groupId, cr.id);
+      this.toasts.show(`Deleted custom role "${cr.name}"`);
+      await this.loadAll(groupId);
+    } catch {
+      this.toasts.show('Could not delete custom role', 'danger');
+    }
+  }
+
+  protected async assignCustomRole(member: MemberRecord, customRoleId: string): Promise<void> {
+    const groupId = this.auth.activeGroupId();
+    if (!groupId) return;
+    try {
+      await this.api.updateMemberRole(
+        groupId,
+        member.id,
+        member.role,
+        member.isAssistant ?? false,
+        member.extraRoles,
+        customRoleId || null
+      );
+      this.toasts.show(`Updated custom role for ${member.user.fullName}`);
+      await this.loadAll(groupId);
+    } catch {
+      this.toasts.show('Could not assign custom role', 'danger');
+    }
+  }
+
   private async loadAll(groupId: string): Promise<void> {
-    const members = await this.api.listMembers(groupId);
+    const [members, customRoles] = await Promise.all([
+      this.api.listMembers(groupId),
+      this.api.listCustomRoles(groupId).catch(() => []),
+    ]);
     this.members.set(members);
+    this.customRoles.set(customRoles);
     if (this.auth.canInviteMembers()) {
       try {
         const invites = await this.api.listInvites(groupId);

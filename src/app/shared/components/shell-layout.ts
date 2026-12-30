@@ -120,7 +120,7 @@ import { ToastService } from '../../core/services/toast-service';
               class="btn btn-sm btn-outline-primary"
               (click)="showGroupModal.set(true)">
               <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
-              {{ auth.isChair() ? 'New / Join Chama' : 'Join Chama' }}
+              New / Join Chama
             </button>
           </div>
 
@@ -181,13 +181,7 @@ import { ToastService } from '../../core/services/toast-service';
         aria-labelledby="groupModalTitle">
         <div class="card shadow-lg border-0 modal-card">
           <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
-            <h2 id="groupModalTitle" class="h5 mb-0 fw-bold">
-              {{
-                auth.isChair() || auth.memberships().length === 0
-                  ? 'Join or Set Up a Chama'
-                  : 'Join a Chama via Invite Code'
-              }}
-            </h2>
+            <h2 id="groupModalTitle" class="h5 mb-0 fw-bold">Join or Start a New Chama</h2>
             <button
               type="button"
               class="btn-close"
@@ -195,9 +189,7 @@ import { ToastService } from '../../core/services/toast-service';
               (click)="showGroupModal.set(false)"></button>
           </div>
           <div class="card-body p-4">
-            <form
-              (ngSubmit)="submitJoinGroup()"
-              [class.mb-4]="auth.isChair() || auth.memberships().length === 0">
+            <form (ngSubmit)="submitJoinGroup()" class="mb-4">
               <div class="mb-3">
                 <label for="joinInviteInput" class="form-label fw-semibold">
                   Join Existing Chama via Invite Code
@@ -216,20 +208,18 @@ import { ToastService } from '../../core/services/toast-service';
               </button>
             </form>
 
-            @if (auth.isChair() || auth.memberships().length === 0) {
-              <div class="border-top pt-3 text-center">
-                <p class="small text-muted mb-2">
-                  Starting a new rotational pot, welfare group, or investment Chama?
-                </p>
-                <button
-                  type="button"
-                  class="btn btn-outline-primary w-100"
-                  (click)="openDedicatedOnboarding()">
-                  <i class="bi bi-sliders2 me-1" aria-hidden="true"></i>
-                  Open Chama Onboarding &amp; Rules Setup
-                </button>
-              </div>
-            }
+            <div class="border-top pt-3 text-center">
+              <p class="small text-muted mb-2">
+                Starting a new rotational pot, welfare group, or investment Chama?
+              </p>
+              <button
+                type="button"
+                class="btn btn-outline-primary w-100"
+                (click)="openDedicatedOnboarding()">
+                <i class="bi bi-sliders2 me-1" aria-hidden="true"></i>
+                Start a New Chama
+              </button>
+            </div>
           </div>
         </div>
       </div>

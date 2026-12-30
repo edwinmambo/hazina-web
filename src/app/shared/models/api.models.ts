@@ -1,4 +1,15 @@
 export type GroupRole = 'CHAIR' | 'TREASURER' | 'SECRETARY' | 'MEMBER';
+export type CollectionChannelType = 'SEND_MONEY' | 'POCHI' | 'TILL' | 'PAYBILL';
+export type CustomRolePermission =
+  'MANAGE_CHAMA' | 'MANAGE_MEMBERS' | 'MANAGE_FINANCES' | 'RECORD_MEETINGS';
+
+export interface CustomRoleRecord {
+  id: string;
+  groupId: string;
+  name: string;
+  description: string | null;
+  permissions: CustomRolePermission[];
+}
 export type RuleFrequency =
   | 'DAILY'
   | 'WEEKLY'
@@ -19,6 +30,7 @@ export interface UserProfile {
   email: string;
   phone: string;
   fullName: string;
+  preferredChannel?: 'WHATSAPP' | 'SMS';
   createdAt: string;
 }
 
@@ -29,8 +41,15 @@ export interface AuthMembership {
   groupSlug: string;
   currency: string;
   role: GroupRole;
+  extraRoles?: GroupRole[];
+  customRoleId?: string | null;
+  customRoleName?: string | null;
+  customPermissions?: CustomRolePermission[];
   isAssistant?: boolean;
   enableLoans?: boolean;
+  collectionChannelType?: CollectionChannelType;
+  collectionChannelNumber?: string | null;
+  collectionAccountRef?: string | null;
   inviteCode: string;
 }
 
@@ -81,6 +100,9 @@ export interface GroupDetailsResponse {
   maxLoanMultiplier: string;
   maxLoanAmount: string | null;
   lateFineAmount: string;
+  collectionChannelType?: CollectionChannelType;
+  collectionChannelNumber?: string | null;
+  collectionAccountRef?: string | null;
   inviteCode: string;
   myRole: GroupRole | null;
   isAssistant: boolean;
@@ -230,6 +252,9 @@ export interface MemberRecord {
   groupId: string;
   userId: string;
   role: GroupRole;
+  extraRoles?: GroupRole[];
+  customRoleId?: string | null;
+  customRole?: CustomRoleRecord | null;
   isAssistant?: boolean;
   roleLabel?: string;
   status: 'ACTIVE' | 'SUSPENDED' | 'LEFT';

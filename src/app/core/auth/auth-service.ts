@@ -49,20 +49,49 @@ export class AuthService {
   readonly activeDisplayRole = computed<string>(() => {
     const m = this.activeMembership();
     if (!m) return 'MEMBER';
-    return m.isAssistant ? `Assistant ${m.role}` : m.role;
+    const parts: string[] = [
+      m.customRoleName ? m.customRoleName : m.isAssistant ? `Assistant ${m.role}` : m.role,
+    ];
+    for (const extra of m.extraRoles ?? []) {
+      if (extra !== m.role && !parts.includes(extra)) parts.push(extra);
+    }
+    return parts.join(' + ');
   });
 
   readonly enableLoans = computed<boolean>(() => this.activeMembership()?.enableLoans ?? true);
 
-  // Strict segregated role helpers
-  readonly isChair = computed(() => this.activeRole() === 'CHAIR');
-  readonly isTreasurer = computed(() => this.activeRole() === 'TREASURER');
-  readonly isSecretary = computed(() => this.activeRole() === 'SECRETARY');
-
-  readonly canInviteMembers = computed(() => {
-    const role = this.activeRole();
-    return role === 'CHAIR' || role === 'SECRETARY';
+  // Multi-role & custom-role-aware segregated role helpers
+  readonly isChair = computed(() => {
+    const m = this.activeMembership();
+    if (!m) return false;
+    const perms = m.customPermissions ?? [];
+    return (
+      m.role === 'CHAIR' ||
+      (m.extraRoles ?? []).includes('CHAIR') ||
+      perms.includes('MANAGE_CHAMA') ||
+      perms.includes('MANAGE_MEMBERS')
+    );
   });
+  readonly isTreasurer = computed(() => {
+    const m = this.activeMembership();
+    if (!m) return false;
+    return (
+      m.role === 'TREASURER' ||
+      (m.extraRoles ?? []).includes('TREASURER') ||
+      (m.customPermissions ?? []).includes('MANAGE_FINANCES')
+    );
+  });
+  readonly isSecretary = computed(() => {
+    const m = this.activeMembership();
+    if (!m) return false;
+    return (
+      m.role === 'SECRETARY' ||
+      (m.extraRoles ?? []).includes('SECRETARY') ||
+      (m.customPermissions ?? []).includes('RECORD_MEETINGS')
+    );
+  });
+
+  readonly canInviteMembers = computed(() => this.isChair() || this.isSecretary());
 
   constructor() {
     this.hydrateFromStorage();

@@ -6,6 +6,7 @@ import { HazinaApiService } from '../../core/services/hazina-api-service';
 import { ToastService } from '../../core/services/toast-service';
 import { MoneyDisplay } from '../../shared/components/money-display';
 import type {
+  CollectionChannelType,
   ContributionRuleRecord,
   CustomIntervalUnit,
   GroupRole,
@@ -39,14 +40,17 @@ interface DraftMember {
   selector: 'app-setup-page',
   imports: [FormsModule, MoneyDisplay],
   template: `
-    @if (auth.memberships().length > 0 && !auth.isChair()) {
+    @if (!isCreateMode() && !auth.isChair()) {
       <div class="card setup-card mx-auto my-5" style="max-width: 560px">
         <div class="card-body p-4 text-center">
           <h1 class="h5 fw-bold mb-2">Chairman Access Only</h1>
-          <p class="text-muted small mb-0">
-            Non-chair accounts cannot create or edit a Chama. Contact your Chama Chairman to update
-            group rules or settings.
+          <p class="text-muted small mb-3">
+            Only a Chama Chairman can edit an existing Chama’s rules. You can still start your own
+            new Chama anytime.
           </p>
+          <button type="button" class="btn btn-primary btn-sm" (click)="setMode('new')">
+            Start a New Chama
+          </button>
         </div>
       </div>
     } @else {
@@ -115,6 +119,47 @@ interface DraftMember {
                   [(ngModel)]="chamaDescription"
                   placeholder="Short explanation, motto, or purpose" />
               </div>
+              <div class="col-md-4">
+                <label for="setupChannelType" class="form-label small fw-semibold">
+                  M-Pesa Collection Method
+                </label>
+                <select
+                  id="setupChannelType"
+                  class="form-select"
+                  name="collectionChannelType"
+                  [(ngModel)]="collectionChannelType">
+                  <option value="SEND_MONEY">Send Money (Treasurer Phone)</option>
+                  <option value="POCHI">Pochi la Biashara</option>
+                  <option value="TILL">Buy Goods Till</option>
+                  <option value="PAYBILL">M-Pesa Paybill</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="setupChannelNumber" class="form-label small fw-semibold">
+                  Collection Number
+                </label>
+                <input
+                  id="setupChannelNumber"
+                  type="text"
+                  class="form-control"
+                  name="collectionChannelNumber"
+                  [(ngModel)]="collectionChannelNumber"
+                  placeholder="0712 345 678 or Paybill/Till" />
+              </div>
+              @if (collectionChannelType === 'PAYBILL') {
+                <div class="col-md-4">
+                  <label for="setupAccountRef" class="form-label small fw-semibold">
+                    Paybill Account Ref
+                  </label>
+                  <input
+                    id="setupAccountRef"
+                    type="text"
+                    class="form-control"
+                    name="collectionAccountRef"
+                    [(ngModel)]="collectionAccountRef"
+                    placeholder="e.g. CHAMA01" />
+                </div>
+              }
             </div>
           </div>
         </div>
@@ -331,7 +376,7 @@ interface DraftMember {
                   name="ruleMerryGoRound"
                   [(ngModel)]="ruleMerryGoRound" />
                 <label for="ruleMgrSwitch" class="form-check-label small fw-semibold">
-                  Rotational Merry-Go-Round payout
+                  Merry-Go-Round (Take Turns Receiving)
                 </label>
               </div>
 
@@ -645,6 +690,9 @@ export class SetupPage {
 
   protected chamaName = '';
   protected chamaDescription = '';
+  protected collectionChannelType: CollectionChannelType = 'SEND_MONEY';
+  protected collectionChannelNumber = '';
+  protected collectionAccountRef = '';
   protected enableLoans = false;
   protected loanInterestRate = 10;
   protected loanInterestType: 'FLAT' | 'REDUCING_BALANCE' = 'FLAT';
@@ -964,6 +1012,13 @@ export class SetupPage {
         const created = await this.api.createGroup({
           name: this.chamaName.trim(),
           ...(this.chamaDescription.trim() ? { description: this.chamaDescription.trim() } : {}),
+          collectionChannelType: this.collectionChannelType,
+          ...(this.collectionChannelNumber.trim()
+            ? { collectionChannelNumber: this.collectionChannelNumber.trim() }
+            : {}),
+          ...(this.collectionAccountRef.trim()
+            ? { collectionAccountRef: this.collectionAccountRef.trim() }
+            : {}),
           enableLoans: this.enableLoans,
           loanInterestRatePercent: Number(this.loanInterestRate) || 10,
           loanInterestType: this.loanInterestType,
@@ -1030,6 +1085,9 @@ export class SetupPage {
         await this.api.updateGroupSettings(groupId, {
           name: this.chamaName.trim(),
           description: this.chamaDescription.trim() || null,
+          collectionChannelType: this.collectionChannelType,
+          collectionChannelNumber: this.collectionChannelNumber.trim() || null,
+          collectionAccountRef: this.collectionAccountRef.trim() || null,
           enableLoans: this.enableLoans,
           loanInterestRatePercent: Number(this.loanInterestRate) || 10,
           loanInterestType: this.loanInterestType,
@@ -1055,6 +1113,9 @@ export class SetupPage {
     ]);
     this.chamaName = details.name;
     this.chamaDescription = details.description ?? '';
+    this.collectionChannelType = details.collectionChannelType ?? 'SEND_MONEY';
+    this.collectionChannelNumber = details.collectionChannelNumber ?? '';
+    this.collectionAccountRef = details.collectionAccountRef ?? '';
     this.enableLoans = details.enableLoans;
     this.loanInterestRate = Number(details.loanInterestRatePercent) || 10;
     this.loanInterestType = details.loanInterestType;

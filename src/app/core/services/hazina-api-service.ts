@@ -3,9 +3,12 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import type {
+  CollectionChannelType,
   ContributionRecord,
   ContributionRuleRecord,
   CustomIntervalUnit,
+  CustomRolePermission,
+  CustomRoleRecord,
   DashboardOverview,
   GroupDetailsResponse,
   GroupRole,
@@ -43,6 +46,9 @@ export class HazinaApiService {
     loanInterestType?: 'FLAT' | 'REDUCING_BALANCE';
     maxLoanMultiplier?: number;
     maxLoanAmount?: string | null;
+    collectionChannelType?: CollectionChannelType;
+    collectionChannelNumber?: string | null;
+    collectionAccountRef?: string | null;
     rules?: {
       name: string;
       amount: string;
@@ -77,6 +83,9 @@ export class HazinaApiService {
       loanInterestType?: 'FLAT' | 'REDUCING_BALANCE';
       maxLoanMultiplier?: number;
       maxLoanAmount?: string | null;
+      collectionChannelType?: CollectionChannelType;
+      collectionChannelNumber?: string | null;
+      collectionAccountRef?: string | null;
     }
   ): Promise<GroupDetailsResponse> {
     return firstValueFrom(
@@ -244,17 +253,60 @@ export class HazinaApiService {
     );
   }
 
+  listCustomRoles(groupId: string): Promise<CustomRoleRecord[]> {
+    return firstValueFrom(
+      this.http.get<CustomRoleRecord[]>(`${this.base}/groups/${groupId}/custom-roles`)
+    );
+  }
+
+  createCustomRole(
+    groupId: string,
+    payload: { name: string; description?: string; permissions: CustomRolePermission[] }
+  ): Promise<CustomRoleRecord> {
+    return firstValueFrom(
+      this.http.post<CustomRoleRecord>(`${this.base}/groups/${groupId}/custom-roles`, payload)
+    );
+  }
+
+  deleteCustomRole(groupId: string, customRoleId: string): Promise<unknown> {
+    return firstValueFrom(
+      this.http.delete(`${this.base}/groups/${groupId}/custom-roles/${customRoleId}`)
+    );
+  }
+
   updateMemberRole(
     groupId: string,
     membershipId: string,
     role: GroupRole,
-    isAssistant = false
+    isAssistant = false,
+    extraRoles?: GroupRole[],
+    customRoleId?: string | null
   ): Promise<unknown> {
     return firstValueFrom(
       this.http.patch(`${this.base}/groups/${groupId}/members/${membershipId}/role`, {
         role,
         isAssistant,
+        ...(extraRoles !== undefined ? { extraRoles } : {}),
+        ...(customRoleId !== undefined ? { customRoleId } : {}),
       })
+    );
+  }
+
+  recordSplitContribution(
+    groupId: string,
+    payload: {
+      idempotencyKey: string;
+      ruleId?: string;
+      category?: 'MONTHLY_DUES' | 'MERRY_GO_ROUND' | 'SPECIAL_FUND';
+      periodMonth: string;
+      paymentMethod: 'CASH' | 'MPESA' | 'BANK_TRANSFER';
+      externalRef?: string;
+      notes?: string;
+      allocations: { membershipId: string; amount: string; notes?: string }[];
+    }
+  ): Promise<unknown> {
+    return firstValueFrom(
+      this.http.post(`${this.base}/groups/${groupId}/contributions/split`, payload)
     );
   }
 
