@@ -115,12 +115,23 @@ import type { GroupRole, InviteRecord, MemberRecord } from '../../shared/models/
                     </td>
                   }
                   <td class="text-end pe-3">
-                    <a
-                      [routerLink]="['/reports']"
-                      [queryParams]="{ member: m.id }"
-                      class="btn btn-sm btn-outline-secondary">
-                      Statement
-                    </a>
+                    <div class="d-inline-flex align-items-center gap-1">
+                      <a
+                        [routerLink]="['/reports']"
+                        [queryParams]="{ member: m.id }"
+                        class="btn btn-sm btn-outline-secondary">
+                        Statement
+                      </a>
+                      @if (auth.isChair() && m.userId !== auth.user()?.id) {
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-outline-danger"
+                          [disabled]="saving()"
+                          (click)="removeMemberFromChama(m)">
+                          Remove
+                        </button>
+                      }
+                    </div>
                   </td>
                 </tr>
               }
@@ -375,6 +386,24 @@ export class MembersPage {
     } catch {
       this.toasts.show('Could not update role (at least one Chair must remain)', 'danger');
       await this.loadAll(groupId);
+    }
+  }
+
+  protected async removeMemberFromChama(member: MemberRecord): Promise<void> {
+    const groupId = this.auth.activeGroupId();
+    if (!groupId) return;
+    this.saving.set(true);
+    try {
+      await this.api.removeMember(groupId, member.id);
+      this.toasts.show(`Removed ${member.user.fullName} from Chama`);
+      await this.loadAll(groupId);
+    } catch {
+      this.toasts.show(
+        'Could not remove member (check active loan or Chair requirement)',
+        'danger'
+      );
+    } finally {
+      this.saving.set(false);
     }
   }
 

@@ -258,6 +258,12 @@ export class HazinaApiService {
     );
   }
 
+  removeMember(groupId: string, membershipId: string): Promise<unknown> {
+    return firstValueFrom(
+      this.http.delete(`${this.base}/groups/${groupId}/members/${membershipId}`)
+    );
+  }
+
   listContributions(
     groupId: string,
     params: { periodMonth?: string; paymentMethod?: string } = {}

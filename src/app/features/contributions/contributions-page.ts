@@ -131,12 +131,14 @@ import type {
                 </div>
 
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-outline-secondary"
-                    (click)="copyWhatsappSummary(rule)">
-                    <i class="bi bi-whatsapp me-1" aria-hidden="true"></i>Copy WhatsApp
-                  </button>
+                  @if (auth.isTreasurer()) {
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-secondary"
+                      (click)="copyWhatsappSummary(rule)">
+                      <i class="bi bi-whatsapp me-1" aria-hidden="true"></i>Copy WhatsApp
+                    </button>
+                  }
                   @if (
                     (auth.isChair() || auth.isTreasurer()) &&
                     rule.lateFineAmount &&

@@ -7,24 +7,24 @@ import { PrivacyService } from '../../core/services/privacy-service';
     <span
       class="hazina-money"
       [class.hazina-money-blurred]="shouldBlur()"
-      [attr.aria-label]="shouldBlur() ? 'Balance hidden by privacy mode' : formatted()">
-      @if (shouldBlur()) {
-        <span aria-hidden="true">{{ currency() }} •••,•••.••</span>
-      } @else {
-        {{ formatted() }}
-      }
+      [attr.aria-label]="shouldBlur() ? 'Balance blurred by privacy mode' : formatted()">
+      <span [attr.aria-hidden]="shouldBlur() ? 'true' : null">{{ formatted() }}</span>
     </span>
   `,
   styles: `
     .hazina-money {
+      display: inline-block;
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.01em;
-      transition: filter 0.18s ease;
+      transition:
+        filter 0.18s ease,
+        opacity 0.18s ease;
     }
 
     .hazina-money-blurred {
+      filter: blur(6.5px);
       user-select: none;
-      opacity: 0.85;
+      opacity: 0.88;
     }
   `,
 })
