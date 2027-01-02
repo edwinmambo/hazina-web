@@ -24,6 +24,21 @@ import { AuthService } from '../../core/auth/auth-service';
           </div>
         }
 
+        <button
+          type="button"
+          class="btn btn-outline-dark w-100 py-2 fw-semibold mb-3 d-flex align-items-center justify-content-center gap-2"
+          [disabled]="loading()"
+          (click)="onGoogleQuickSignUp()">
+          <i class="bi bi-google text-danger" aria-hidden="true"></i>
+          <span>Sign up with Google</span>
+        </button>
+
+        <div class="d-flex align-items-center gap-2 my-3 text-muted small">
+          <hr class="flex-grow-1 my-0" />
+          <span>or create with phone &amp; email</span>
+          <hr class="flex-grow-1 my-0" />
+        </div>
+
         <form (ngSubmit)="onSubmit()">
           <div class="mb-3">
             <label for="regFullName" class="form-label fw-semibold">Full Name</label>
@@ -118,6 +133,28 @@ export class RegisterPage {
   protected inviteCode = '';
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal('');
+
+  protected async onGoogleQuickSignUp(): Promise<void> {
+    if (!this.email.trim().includes('@')) {
+      this.errorMessage.set('Enter your Google email below first, then click Sign up with Google.');
+      return;
+    }
+    this.loading.set(true);
+    this.errorMessage.set('');
+    try {
+      await this.auth.signInWithGoogle({
+        email: this.email.trim(),
+        ...(this.fullName.trim() ? { fullName: this.fullName.trim() } : {}),
+        ...(this.phone.trim() ? { phone: this.phone.trim() } : {}),
+        ...(this.inviteCode.trim() ? { inviteCode: this.inviteCode.trim() } : {}),
+      });
+      await this.router.navigate(['/dashboard']);
+    } catch {
+      this.errorMessage.set('Google sign-up failed. Verify the API server is running.');
+    } finally {
+      this.loading.set(false);
+    }
+  }
 
   protected async onSubmit(): Promise<void> {
     this.loading.set(true);

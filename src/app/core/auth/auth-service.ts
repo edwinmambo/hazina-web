@@ -122,6 +122,20 @@ export class AuthService {
     return res;
   }
 
+  async signInWithGoogle(payload: {
+    idToken?: string;
+    email?: string;
+    fullName?: string;
+    phone?: string;
+    inviteCode?: string;
+  }): Promise<AuthSessionResponse> {
+    const res = await firstValueFrom(
+      this.http.post<AuthSessionResponse>(`${environment.apiUrl}/auth/google`, payload)
+    );
+    this.applySession(res);
+    return res;
+  }
+
   async refreshProfile(): Promise<void> {
     if (!this._accessToken()) return;
     const res = await firstValueFrom(

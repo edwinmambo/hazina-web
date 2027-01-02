@@ -57,6 +57,21 @@ interface DemoAccount {
               </div>
             }
 
+            <button
+              type="button"
+              class="btn btn-outline-dark w-100 py-2 fw-semibold mb-3 d-flex align-items-center justify-content-center gap-2"
+              [disabled]="loading()"
+              (click)="showGoogleModal.set(true)">
+              <i class="bi bi-google text-danger" aria-hidden="true"></i>
+              <span>Continue with Google</span>
+            </button>
+
+            <div class="d-flex align-items-center gap-2 my-3 text-muted small">
+              <hr class="flex-grow-1 my-0" />
+              <span>or sign in with email / phone</span>
+              <hr class="flex-grow-1 my-0" />
+            </div>
+
             <form (ngSubmit)="onSubmit()">
               <div class="mb-3">
                 <label for="loginIdentifier" class="form-label fw-semibold">
@@ -118,8 +133,69 @@ interface DemoAccount {
         </div>
       </div>
     </div>
+
+    @if (showGoogleModal()) {
+      <div
+        class="modal-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="webGoogleModalTitle">
+        <div class="card shadow-lg border-0" style="max-width: 420px; width: 100%">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+            <h2 id="webGoogleModalTitle" class="h6 fw-bold mb-0">
+              <i class="bi bi-google text-danger me-2" aria-hidden="true"></i>Continue with Google
+            </h2>
+            <button
+              type="button"
+              class="btn-close"
+              aria-label="Close"
+              (click)="showGoogleModal.set(false)"></button>
+          </div>
+          <div class="card-body p-4">
+            <form (ngSubmit)="submitGoogleSignIn()">
+              <div class="mb-3">
+                <label for="googleEmailInput" class="form-label fw-semibold">Google Email</label>
+                <input
+                  id="googleEmailInput"
+                  type="email"
+                  class="form-control"
+                  name="googleEmail"
+                  [(ngModel)]="googleEmail"
+                  placeholder="you@gmail.com"
+                  required />
+              </div>
+              <div class="mb-3">
+                <label for="googleNameInput" class="form-label fw-semibold">
+                  Full Name <span class="text-muted fw-normal">(optional)</span>
+                </label>
+                <input
+                  id="googleNameInput"
+                  type="text"
+                  class="form-control"
+                  name="googleName"
+                  [(ngModel)]="googleName"
+                  placeholder="e.g. Edwin Mambo" />
+              </div>
+              <button type="submit" class="btn btn-primary w-100" [disabled]="loading()">
+                {{ loading() ? 'Connecting...' : 'Continue with Google' }}
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    }
   `,
   styles: `
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: rgb(17 19 24 / 55%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1055;
+      padding: 1rem;
+    }
     .auth-page {
       background: radial-gradient(circle at top left, #fee9e4 0%, #fff8f6 58%, #f3ded9 100%);
     }
@@ -147,8 +223,11 @@ export class LoginPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
-  protected identifier = 'treasurer@hazina.demo';
-  protected password = 'Hazina#2026';
+  protected identifier = '';
+  protected password = '';
+  protected googleEmail = '';
+  protected googleName = '';
+  protected readonly showGoogleModal = signal(false);
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal('');
 
@@ -164,6 +243,24 @@ export class LoginPage {
     this.identifier = email;
     this.password = 'Hazina#2026';
     void this.onSubmit();
+  }
+
+  protected async submitGoogleSignIn(): Promise<void> {
+    if (!this.googleEmail.trim().includes('@')) return;
+    this.loading.set(true);
+    this.errorMessage.set('');
+    try {
+      await this.auth.signInWithGoogle({
+        email: this.googleEmail.trim(),
+        ...(this.googleName.trim() ? { fullName: this.googleName.trim() } : {}),
+      });
+      this.showGoogleModal.set(false);
+      await this.router.navigate(['/dashboard']);
+    } catch {
+      this.errorMessage.set('Google sign-in failed. Verify the API server is running.');
+    } finally {
+      this.loading.set(false);
+    }
   }
 
   protected async onSubmit(): Promise<void> {
