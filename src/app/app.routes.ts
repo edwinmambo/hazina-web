@@ -8,6 +8,10 @@ export const routes: Routes = [
     loadChildren: () => import('./features/auth/auth.routes').then(m => m.AUTH_ROUTES),
   },
   {
+    path: 'join/:code',
+    loadComponent: () => import('./features/join/join-invite-page').then(m => m.JoinInvitePage),
+  },
+  {
     path: '',
     component: ShellLayout,
     canActivate: [authGuard],

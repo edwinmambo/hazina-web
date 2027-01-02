@@ -13,10 +13,10 @@ import { ToastService } from '../../core/services/toast-service';
     <div class="hazina-layout d-flex min-vh-100">
       <aside class="hazina-sidebar d-flex flex-column p-3 text-white">
         <div class="d-flex align-items-center gap-2 px-2 py-2 mb-3 border-bottom border-secondary">
-          <div class="brand-badge d-flex align-items-center justify-content-center fw-bold">H</div>
+          <img src="hazina-icon.png" alt="Hazina" width="36" height="36" class="rounded-3" />
           <div>
-            <div class="fw-bold fs-5 lh-1">Hazina</div>
-            <small class="text-white-50">Chama &amp; Merry-Go-Round OS</small>
+            <div class="fw-medium fs-5 lh-1">Hazina</div>
+            <small class="text-white-50">Chama &amp; Ledger OS</small>
           </div>
         </div>
 
@@ -247,28 +247,20 @@ import { ToastService } from '../../core/services/toast-service';
     .hazina-sidebar {
       width: 256px;
       min-width: 256px;
-      background: linear-gradient(180deg, #241916 0%, #3a221b 100%);
-    }
-
-    .brand-badge {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background-color: #ffb59f;
-      color: #5f1600;
+      background-color: #171721;
     }
 
     .hazina-sidebar .nav-link {
       border-radius: 999px;
-      padding: 0.55rem 0.85rem;
-      opacity: 0.86;
+      padding: 0.55rem 0.9rem;
+      color: #c3c3cc !important;
+      font-weight: 400;
     }
 
     .hazina-sidebar .nav-link.active {
-      background-color: rgb(255 181 159 / 22%);
-      color: #ffd7cc !important;
-      font-weight: 600;
-      opacity: 1;
+      background-color: rgb(156 180 232 / 18%);
+      color: #ededf3 !important;
+      font-weight: 500;
     }
 
     .group-select {

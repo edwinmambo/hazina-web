@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { environment } from '../../../environments/environment';
+import { resolveHazinaApiUrl } from '../config/api-url.util';
 import type {
   AuthMembership,
   AuthSessionResponse,
@@ -99,7 +99,7 @@ export class AuthService {
 
   async login(identifier: string, password: string): Promise<AuthSessionResponse> {
     const res = await firstValueFrom(
-      this.http.post<AuthSessionResponse>(`${environment.apiUrl}/auth/login`, {
+      this.http.post<AuthSessionResponse>(`${resolveHazinaApiUrl()}/auth/login`, {
         identifier,
         password,
       })
@@ -116,7 +116,7 @@ export class AuthService {
     inviteCode?: string;
   }): Promise<AuthSessionResponse> {
     const res = await firstValueFrom(
-      this.http.post<AuthSessionResponse>(`${environment.apiUrl}/auth/register`, payload)
+      this.http.post<AuthSessionResponse>(`${resolveHazinaApiUrl()}/auth/register`, payload)
     );
     this.applySession(res);
     return res;
@@ -130,7 +130,7 @@ export class AuthService {
     inviteCode?: string;
   }): Promise<AuthSessionResponse> {
     const res = await firstValueFrom(
-      this.http.post<AuthSessionResponse>(`${environment.apiUrl}/auth/google`, payload)
+      this.http.post<AuthSessionResponse>(`${resolveHazinaApiUrl()}/auth/google`, payload)
     );
     this.applySession(res);
     return res;
@@ -140,7 +140,7 @@ export class AuthService {
     if (!this._accessToken()) return;
     const res = await firstValueFrom(
       this.http.get<{ user: UserProfile; memberships: AuthMembership[] }>(
-        `${environment.apiUrl}/auth/me`
+        `${resolveHazinaApiUrl()}/auth/me`
       )
     );
     this._user.set(res.user);
@@ -168,7 +168,7 @@ export class AuthService {
     const refresh = this._refreshToken();
     if (refresh) {
       this.http
-        .post(`${environment.apiUrl}/auth/logout`, { refreshToken: refresh })
+        .post(`${resolveHazinaApiUrl()}/auth/logout`, { refreshToken: refresh })
         .subscribe({ error: () => undefined });
     }
     this._user.set(null);

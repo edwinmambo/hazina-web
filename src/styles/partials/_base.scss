@@ -9,15 +9,65 @@
 body {
   margin: 0;
   font-family: v.$font-family-base;
+  font-weight: 400;
   color: v.$color-text;
   background-color: v.$color-bg;
   -webkit-font-smoothing: antialiased;
 }
 
+h1,
+h2,
+h3,
+h4,
+.fw-bold {
+  font-weight: 500 !important;
+  letter-spacing: -0.01em;
+}
+
+.card {
+  border-color: rgb(195 195 204 / 45%) !important;
+  background-color: v.$color-surface;
+  border-radius: 1rem;
+}
+
+.btn-primary {
+  border-radius: 999px;
+  font-weight: 500;
+}
+
+.btn-outline-primary,
+.btn-outline-secondary {
+  border-radius: 999px;
+  background-color: rgb(82 102 235 / 8%);
+  border-color: transparent;
+  color: v.$color-text;
+  font-weight: 500;
+}
+
+.btn-outline-primary:hover,
+.btn-outline-secondary:hover {
+  background-color: rgb(82 102 235 / 16%);
+  border-color: transparent;
+  color: v.$color-text;
+}
+
+.form-control,
+.form-select {
+  border-radius: 0.75rem;
+  border-color: rgb(195 195 204 / 75%);
+  background-color: v.$color-surface-tint;
+  color: v.$color-text;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: v.$brand-primary;
+  box-shadow: 0 0 0 3px rgb(82 102 235 / 14%);
+}
+
 .kpi-card {
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+  background-color: v.$color-surface-tint;
+  transition: transform 0.15s ease;
 }
 
 .kpi-card:hover {

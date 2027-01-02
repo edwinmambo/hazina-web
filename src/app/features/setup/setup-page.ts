@@ -979,7 +979,7 @@ export class SetupPage {
     if (!code) return;
     try {
       await navigator.clipboard.writeText(
-        `Join "${this.chamaName}" on Hazina! Code: ${code} (https://hazina.app/join/${code})`
+        `Join "${this.chamaName}" on Hazina! Code: ${code} (https://edwinmambo.github.io/hazina-web/join/${code})`
       );
       this.toasts.show('Invite link copied to clipboard!');
     } catch {

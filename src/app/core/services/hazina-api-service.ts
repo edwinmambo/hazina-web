@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { environment } from '../../../environments/environment';
+import { resolveHazinaApiUrl } from '../config/api-url.util';
 import type {
   CollectionChannelType,
   ContributionRecord,
@@ -26,7 +26,9 @@ import type {
 @Injectable({ providedIn: 'root' })
 export class HazinaApiService {
   private readonly http = inject(HttpClient);
-  private readonly base = environment.apiUrl;
+  private get base(): string {
+    return resolveHazinaApiUrl();
+  }
 
   listMyGroups(): Promise<GroupSummary[]> {
     return firstValueFrom(this.http.get<GroupSummary[]>(`${this.base}/groups`));

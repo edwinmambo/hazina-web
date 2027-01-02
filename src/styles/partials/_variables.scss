@@ -1,14 +1,21 @@
-// Hazina Fintech Design Tokens & Bootstrap 5 Variable Overrides (Stitch Terracotta & Warm Cream)
+// Mercury Fintech Design System Tokens (from DESIGN.md)
 
 $font-family-base:
-  'Instrument Sans',
+  'Plus Jakarta Sans',
   'Inter',
   system-ui,
   -apple-system,
   'Segoe UI',
   'Roboto',
   sans-serif;
-$brand-primary: #882c0d;
-$brand-accent: #ffb59f;
-$color-text: #241916;
-$color-bg: #fff8f6;
+$brand-primary: #5266eb;
+$brand-periwinkle: #9cb4e8;
+$color-canvas: #fbfcfd;
+$color-surface: #fff;
+$color-surface-tint: #fbfbff;
+$color-lavender: #edecfb;
+$color-night: #171721;
+$color-night-raised: #1e1e2a;
+$color-text: #28253b;
+$color-text-secondary: #554e7b;
+$color-bg: $color-canvas;

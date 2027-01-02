@@ -1,15 +1,16 @@
 @use 'styles/partials/variables';
 @use 'bootstrap/scss/bootstrap' with (
   $primary: variables.$brand-primary,
-  $success: #059669,
-  $info: #0284c7,
-  $warning: #d97706,
-  $danger: #dc2626,
+  $secondary: variables.$color-text-secondary,
+  $success: #1b8a5a,
+  $info: variables.$brand-periwinkle,
+  $warning: #c88a1e,
+  $danger: #c73e4c,
   $body-bg: variables.$color-bg,
   $body-color: variables.$color-text,
   $font-family-sans-serif: variables.$font-family-base,
-  $border-radius: 0.625rem,
-  $border-radius-lg: 0.875rem,
+  $border-radius: 0.75rem,
+  $border-radius-lg: 1rem,
   $enable-deprecation-messages: false
 );
 @use 'styles/partials/mixins';
